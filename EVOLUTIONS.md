@@ -105,3 +105,14 @@ Le connecteur confirme la suppression de ACTIVITES.Periode puis de PERIODES apr�
 ## v0.8.1 — aperçu du calendrier au survol
 
 Chaque case du calendrier propose une infobulle native avec les huit premières activités par date : date de référence, intitulé et état. Au-delà de huit, le nombre restant est indiqué. Les cases vides le précisent. Les contenus proviennent exactement des activités déjà filtrées et accessibles de la case. Le clic et les filtres sont conservés ; sur écran tactile, le clic ouvre toujours la liste complète. Aucun calcul d’indicateur, droit Grist ou export modifié.
+
+
+## v0.9 — calendrier par personne
+
+Choix Par atelier / Par personne dans le calendrier existant ; atelier par défaut. Par personne démarre sur le nombre d’activités, propose aussi la durée des activités associées, sans la présenter comme un temps individuel. Référent/intervenant dédoublonnés pour une même activité. Une activité commune apparaît sur chaque personne concernée. Les états et dates conservent les règles existantes : date de contact pour le démarchage ; annulées conservées dans les nombres, exclues des heures.
+
+Le filtre global Personnes limite strictement les lignes aux personnes choisies. Sans filtre, personnel actif (ou activité présente dans la période pour garder le contexte historique), ordre alphabétique, dix lignes par page, recherche sans distinction de casse/accents. Un filtre atelier retient les personnels rattachés et les contributeurs aux activités du périmètre. Les personnes sans activité restent présentes, sans conclure à leur disponibilité. Recherche réinitialisée lors d’un changement des filtres ; pagination revenue en première page. Échelle commune à toutes les pages du résultat de recherche.
+
+Survol conservé, clic ciblant personne/mois/année avec maintien des autres filtres. Aucun droit Grist ou format CSV modifié. Pas de nouveau raccourci « deux prochains mois » : le besoin est traité dans le calendrier existant, conformément à l’arbitrage utilisateur.
+
+Validation : 38 tests passent, dont dédoublonnage, activités communes, heures hors annulées, date de contact, personne sans activité, sélection exacte et contributeur extérieur. Recette navigateur synthétique : vingt personnes, dix lignes et pagination, recherche referent 88, cinq personnes sélectionnées, détail individuel au clic, trimestre scolaire sans activité avec cinq lignes conservées, lecture des contrôles et messages.

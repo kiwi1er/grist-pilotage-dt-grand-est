@@ -69,6 +69,16 @@
       &&(!f.toDate||(activityDate(a)&&activityDate(a)<=date(f.toDate)))
       &&(!f.alerts||a.Relance_COQ_a_prevoir||a.Etat_de_l_action==='À relancer'));
   }
+  function personPlanning(rows,people,calendar,filters={}){
+    const involved=(a,id)=>String(a.Referent_de_l_action)===String(id)||list(a.Intervenants).some(v=>String(v)===String(id));
+    return people.filter(p=>filters.person?matches(p.id,filters.person):
+      (p.Personnel_actif!==false||rows.some(a=>involved(a,p.id)))&&
+      (!filters.workshop||matches(p.Rattachements,filters.workshop)||rows.some(a=>involved(a,p.id))))
+      .map(p=>({person:p,months:calendar.map(m=>{
+        const selected=rows.filter(a=>{const d=activityDate(a);return involved(a,p.id)&&d?.getUTCMonth()===m.month&&d?.getUTCFullYear()===m.year;});
+        return {rows:selected,count:selected.length,hours:sum(selected.filter(a=>a.Etat_de_l_action!=='Annulé'),'Duree_prevue_h')};
+      })}));
+  }
   function summary(rows){
     const done=rows.filter(a=>a.Etat_de_l_action==='Réalisé');
     const active=rows.filter(a=>!['Réalisé','Annulé'].includes(a.Etat_de_l_action));
@@ -104,7 +114,7 @@
     };
     return '\uFEFF'+[columns.map(c=>cell(c.label)).join(';'),...rows.map(r=>columns.map(c=>cell(c.value(r))).join(';'))].join('\r\n');
   }
-  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,relanceDate,sortActivities,year,schoolYear,schoolStart,yearLabel,matchesYear,yearChoices,calendarMonths,periodWindow,filter,summary,group,csv};
+  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,relanceDate,sortActivities,year,schoolYear,schoolStart,yearLabel,matchesYear,yearChoices,calendarMonths,periodWindow,filter,personPlanning,summary,group,csv};
   if(typeof module!=='undefined'&&module.exports)module.exports=model;
   root.PilotageModel=model;
 })(typeof globalThis!=='undefined'?globalThis:this);

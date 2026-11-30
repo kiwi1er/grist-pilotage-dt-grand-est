@@ -147,3 +147,22 @@ test('coopérations : dédoublonne les personnes, exclut appuis internes, annula
  const edges=M.cooperations(rows,people);
  assert.equal(edges.length,1);assert.equal(edges[0].from,8);assert.equal(edges[0].to,10);assert.deepEqual(edges[0].rows.map(r=>r.id),[1]);
 });
+
+test('calendrier par personne : référent et intervenant dédoublonnés, heures hors annulées et dates de contact',()=>{
+ const people=[{id:1,Personnel_actif:true},{id:2,Personnel_actif:true},{id:3,Personnel_actif:true}];
+ const rows=[{id:1,Referent_de_l_action:1,Intervenants:['L',1,2,2],Date_prevue:Date.UTC(2029,0,2)/1000,Duree_prevue_h:3},
+ {id:2,Referent_de_l_action:1,Date_prevue:Date.UTC(2029,0,3)/1000,Duree_prevue_h:4,Etat_de_l_action:'Annulé'},
+ {id:3,Referent_de_l_action:2,Type_d_activite:'Démarchage',Date_contact:Date.UTC(2029,1,3)/1000,Date_prevue:Date.UTC(2029,0,3)/1000,Duree_prevue_h:2}];
+ const result=M.personPlanning(rows,people,M.calendarMonths('2029'));
+ assert.equal(result[0].months[0].count,2);assert.equal(result[0].months[0].hours,3);
+ assert.equal(result[1].months[0].count,1);assert.equal(result[1].months[1].count,1);
+ assert.equal(result[2].months.every(m=>m.count===0),true);
+});
+test('calendrier par personne : sélection exacte avec zéro activité et périmètre atelier sans perdre les contributeurs extérieurs',()=>{
+ const people=[{id:1,Rattachements:1,Personnel_actif:true},{id:2,Rattachements:2,Personnel_actif:true},{id:3,Rattachements:1,Personnel_actif:false},{id:4,Rattachements:2,Personnel_actif:true}];
+ const rows=[{id:1,Referent_de_l_action:2,Date_prevue:Date.UTC(2029,0,2)/1000}];
+ const calendar=M.calendarMonths('2029');
+ assert.deepEqual(M.personPlanning(rows,people,calendar,{workshop:'1'}).map(c=>c.person.id),[1,2]);
+ assert.deepEqual(M.personPlanning(rows,people,calendar,{workshop:'1',person:'3|4'}).map(c=>c.person.id),[3,4]);
+ assert.equal(M.personPlanning(rows,people,calendar,{person:'4'})[0].months[0].count,0);
+});
