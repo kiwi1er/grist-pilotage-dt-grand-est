@@ -339,7 +339,7 @@
     $('source-notice').hidden=embedded;
     $('source-notice').textContent=source==='local'&&simulation?'SIMULATION — Jeu fictif enrichi pour tester les vues. Aucune modification de Grist.':source==='local'?'APERÇU LOCAL — Données de votre document au '+new Date(snapshotAt).toLocaleString('fr-FR')+'. Aucune modification possible.':'DÉMONSTRATION — Données entièrement synthétiques. Pour lire votre document, ouvrir cette URL dans un widget personnalisé Grist.';
     $('source-notice').classList.remove('error');
-    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.6';
+    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.6.1';
     writeRoute();
     bindContent();
   }

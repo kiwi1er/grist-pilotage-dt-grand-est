@@ -43,7 +43,7 @@
         const kind=f.type.startsWith('DateTime')?'datetime-local':f.type==='Date'?'date':'text';
         input='<label for="'+id+'">'+label+'</label><input'+attrs+' type="'+kind+'" '+(f.type==='Numeric'||f.type==='Int'?'inputmode="decimal" ':'')+'value="'+esc(value)+'">';
       }
-      return '<div class="activity-field">'+input+(f.id==='Date_contact'&&f.label==='Date prévue du premier jour'?'<small>Champ « Date_contact » du formulaire d’origine.</small>':'')+'<small class="field-error" id="'+id+'-error" role="alert"></small></div>';
+      return '<div class="activity-field">'+input+'<small class="field-error" id="'+id+'-error" role="alert"></small></div>';
     }
     function edit(initial,type){
       const p=profile();if(initial&&!E.canEdit(p,initial)||!initial&&!E.canCreate(p))return;
