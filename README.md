@@ -59,3 +59,9 @@ Logo fourni, filtres multiples (ateliers, types, états), mois et périodes lues
 Dans Grist, lecture automatique à l’ouverture, lors des événements de la table sélectionnée, au retour sur la page et toutes les 30 secondes lorsque la page est visible. Le rafraîchissement périodique est différé pendant l’utilisation des filtres ouverts ou d’une fiche. Il ne s’agit pas d’une garantie de synchronisation instantanée. Une heure de dernière actualisation est affichée.
 Les différents filtres se combinent ; aucun choix d’atelier/type/état signifie tous. Un filtre de date exclut les activités sans date. Les périodes utilisent leurs bornes, et non uniquement le champ Periode de l’activité.
 Le chantier des exports doit être repris à la fin de la revue des écrans : destinataires, contenu, regroupements et formats.
+
+## Version 0.5 — Gestion des accès
+
+La page administrative ajoute une écriture contrôlée via docApi.applyUserActions, uniquement sur Role_acces, Acces_actif et Ateliers_geres de COLLABORATEURS. Elle exige un récapitulatif et une confirmation par l’utilisateur. Le reste des vues demeure en consultation. La colonne Role_acces doit être masquée côté Grist aux non-administrateurs avant publication (voir INSTALLATION.md). Les ACL Grist vérifient chaque écriture.
+
+Vérifications : `node --test tests/model.cjs tests/access.cjs`. Recette en conditions réelles encore nécessaire pour la navigation masquée et la sauvegarde par un administrateur.

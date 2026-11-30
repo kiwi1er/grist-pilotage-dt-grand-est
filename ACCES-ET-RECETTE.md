@@ -33,3 +33,22 @@ Tester comme propriétaire, direction, directeur 08 et personnel 08 : lecture de
 4. Reprendre le chantier des exports après la recette des accès ; le CSV actuel reste un prototype.
 
 Documentation : https://support.getgrist.com/access-rules/ et https://support.getgrist.com/widget-custom/
+
+
+## État de recette au 30 novembre 2026
+
+Lecture et mise à jour testées avec Marine ROUX (67/68), puis Dorothée PAZGRAT (08 et interventions ailleurs). Modification des références d’attribution interdite aux personnels. Référentiels consultables mais non modifiables par eux. Création par formulaire publié et consultation de la réponse testées après sécurisation. Suppression d’une activité refusée à Dorothée. Anciennes tables Noticia, récapitulatifs d’activités et ACCES_UTILISATEURS supprimés.
+
+Correction importante : le langage de prédicats Grist compile `or` en booléen ; ne pas utiliser `(liste or [])` comme remplacement de liste vide. Utiliser directement `in rec.Intervenants` et `in user.Profil.Ateliers_geres`.
+
+## Gestion des accès v0.5 — préparée, publication en attente
+
+La page utilise COLLABORATEURS, pagination/recherche et une fiche de modification avec récapitulatif puis confirmation. Seuls Role_acces, Acces_actif et Ateliers_geres sont modifiables. Les rôles pris en charge sont Administrateur, Directeur d’atelier, Personnel ; Direction territoriale reste non définie et n’est pas accordée par l’interface. Les noms, emails, présence et rattachement personnel restent gérés dans le référentiel Grist.
+
+Précondition obligatoire avant publication : règle de colonne sur COLLABORATEURS.Role_acces. Propriétaires : lecture autorisée. Administrateurs actifs et présents : lecture autorisée. Tous les autres : lecture refusée. Laisser U neutre pour les non-propriétaires dans ce groupe : les règles existantes de COLLABORATEURS réservent déjà les modifications aux administrateurs. Les attributs utilisateur Grist continuent d’être évalués côté serveur.
+
+Le widget détecte l’accès administratif grâce à la valeur non censurée du rôle Administrateur dans les données renvoyées par Grist. Sans cette protection de colonne, ce signal ne permet pas de distinguer les profils : ne pas publier avant son application et son test. Le masquage de la navigation ne constitue pas une autorisation d’écriture ; chaque mise à jour utilise applyUserActions et reste contrôlée par les ACL côté Grist.
+
+Les propriétaires techniques ont déjà tous les droits et voient aussi la page. Les autres utilisateurs doivent être administrateurs actifs pour voir ce rôle. Tests d’interface réels encore à réaliser après la protection : page absente pour Marine/Dorothée, présente pour propriétaire, refus des écritures directes pour personnel, changement contrôlé d’un accès de test, persistance et actualisation. Aucun réglage d’accès réel n’a été effectué pour tester le code.
+
+La sauvegarde relit le référentiel et bloque si l’état des accès a changé depuis l’ouverture. Il s’agit d’une détection préalable de conflit, sans transaction de comparaison atomique. Des changements simultanés restent à éviter. Le code limite l’activation aux personnes présentes avec email unique, rôle défini et ateliers existants. Conserve au moins un administrateur et au moins un administrateur actif lorsqu’il en existait un. Ces garde-fous d’interface ne remplacent pas les règles Grist.

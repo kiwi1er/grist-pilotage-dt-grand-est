@@ -1,6 +1,9 @@
 (function(){
   'use strict';
   const M=window.PilotageModel;
+  const A=window.PilotageAccess;
+  const canManage=()=>A.canManage(tables.COLLABORATEURS||[],live&&source==='grist');
+  let accessSearch='',accessPage=1,accessSaving=false;
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt=(v,d=0)=>v==null?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d});
@@ -15,6 +18,7 @@
     workshops:{label:'Ateliers & programmation',title:'Comprendre les équilibres entre ateliers.',description:'Volumes programmés, répartition dans le temps et personnes mobilisées.',icon:'calendar'},
     partners:{label:'Partenariats',title:'Lire les relations qui se construisent.',description:'Identifier les partenaires mobilisés et les pistes de développement territorial.',icon:'network'},
     themes:{label:'Thématiques & publics',title:'Explorer les sujets et les publics.',description:'Croiser les thématiques, les ateliers et les publics accompagnés.',icon:'layers'},
+    access:{label:'Gestion des accès',title:'Gérer les accès de l’équipe.',description:'Rôles, activation et ateliers gérés.',icon:'network'},
     activities:{label:'Toutes les activités',title:'Chaque activité, dans son contexte.',description:'Retrouver une activité et ouvrir sa fiche de suivi en un clic.',icon:'list'}
   };
   const paths={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',calendar:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2',network:'M9 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M2 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M16 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M10 8L6 15 M14 8l4 7',layers:'M3 7l9-5 9 5-9 5z M3 12l9 5 9-5 M3 17l9 5 9-5',list:'M8 6h13 M8 12h13 M8 18h13 M3 6h1 M3 12h1 M3 18h1'};
@@ -267,10 +271,59 @@
       (page.length?'<div class="table-wrap"><table><thead><tr><th>Activité / type</th><th>Atelier</th><th>Référent</th><th>Date</th><th>État</th><th class="num">Prévu</th><th></th></tr></thead><tbody>'+page.map(a=>'<tr><td><button class="activity-title" data-activity="'+a.id+'">'+esc(a.Titre_de_l_action||'Sans intitulé')+'</button><span class="sub">'+esc(a.Identifiant_activite)+' · '+esc(a.Type_d_activite||'Sans type')+'</span></td><td>'+esc(workshopShort(a.Atelier_organisateur))+'</td><td>'+esc(name('COLLABORATEURS',a.Referent_de_l_action))+'</td><td style="white-space:nowrap">'+esc(date((a.Type_d_activite==='Démarchage'?a.Date_contact:a.Date_prevue)))+'</td><td>'+badge(a.Etat_de_l_action)+'</td><td class="num">'+(M.number(a.Duree_prevue_h)==null?'—':fmt(a.Duree_prevue_h,1)+' h')+'</td><td><button class="text-button" data-activity="'+a.id+'" aria-label="Ouvrir '+esc(a.Titre_de_l_action)+'">↗</button></td></tr>').join('')+'</tbody></table></div>':empty('Aucune activité ne correspond','Modifier les filtres ou la recherche pour élargir la sélection.'))+
       '<div class="pagination"><span>'+(filtered.length?((state.page-1)*perPage+1)+'–'+Math.min(state.page*perPage,filtered.length):0)+' sur '+filtered.length+'</span><div>Page '+state.page+' / '+pages+'<button id="prev-page" '+(state.page===1?'disabled':'')+'>Précédente</button><button id="next-page" '+(state.page===pages?'disabled':'')+'>Suivante</button></div></div></section>';
   }
-  const renderers={overview,workshops,partners,themes,activities};
+  function access(){
+    if(!canManage())return empty('Accès réservé','Cette page est réservée à l’administration.');
+    const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const people=(tables.COLLABORATEURS||[]).filter(p=>normalize([p.Prenom,p.Nom,p.Email].join(' ')).includes(normalize(accessSearch))).sort((a,b)=>name('COLLABORATEURS',a.id).localeCompare(name('COLLABORATEURS',b.id),'fr'));
+    const pages=Math.max(1,Math.ceil(people.length/10));accessPage=Math.min(accessPage,pages);
+    return '<div class="callout"><strong>Gestion du référentiel d’accès.</strong> Les changements seront récapitulés avant enregistrement dans Grist. « Personnel actif » décrit la présence dans l’équipe ; « Accès actif » autorise l’utilisation selon les règles configurées. Le partage du document et les formulaires publiés se gèrent dans Grist.</div><section class="panel"><div class="panel-head"><h2>Utilisateurs · '+people.length+'</h2></div><div class="table-toolbar"><input class="search" id="access-search" type="search" aria-label="Rechercher un utilisateur" placeholder="Rechercher un nom ou un email…" value="'+esc(accessSearch)+'"></div><div class="table-wrap"><table><thead><tr><th>Personne</th><th>Présence</th><th>Rôle</th><th>Accès</th><th>Ateliers gérés</th><th></th></tr></thead><tbody>'+people.slice((accessPage-1)*10,accessPage*10).map(p=>'<tr><td><strong>'+esc(name('COLLABORATEURS',p.id))+'</strong><span class="sub">'+esc(p.Email||'Email à renseigner')+'</span></td><td>'+ (p.Personnel_actif?'Personnel actif':'Inactif')+'</td><td>'+esc(p.Role_acces||'Non attribué')+'</td><td>'+(p.Acces_actif?'Activé':'Désactivé')+'</td><td>'+esc(A.ids(p.Ateliers_geres).map(workshopShort).join(', ')||'—')+'</td><td><button class="text-button" data-access-edit="'+p.id+'">Modifier</button></td></tr>').join('')+'</tbody></table></div><div class="pagination"><span>10 personnes maximum par page</span><div>Page '+accessPage+' / '+pages+' <button data-access-step="-1" '+(accessPage===1?'disabled':'')+'>Précédents</button><button data-access-step="1" '+(accessPage===pages?'disabled':'')+'>Suivants</button></div></div></section>';
+  }
+  function editAccess(id){
+    if(!canManage())return;
+    const p=lookups.COLLABORATEURS?.get(id);if(!p)return;
+    const initial=A.state(p);
+    const values=[...A.roles];if(p.Role_acces&&!values.includes(p.Role_acces))values.push(p.Role_acces);
+    openDrawer('<h2>'+esc(name('COLLABORATEURS',id))+'</h2><p>'+esc(p.Email||'Email non renseigné')+' · '+(p.Personnel_actif?'Personnel actif':'Personnel inactif')+'</p><form id="access-editor" class="access-editor"><label>Rôle d’accès<select id="access-role"><option value="">Non attribué</option>'+values.map(r=>'<option '+(r===p.Role_acces?'selected':'')+'>'+esc(r)+'</option>').join('')+'</select></label><label class="access-check"><input id="access-enabled" type="checkbox" '+(p.Acces_actif?'checked':'')+'>Accès actif</label><fieldset><legend>Ateliers gérés</legend><p>Pour les directeurs d’atelier. Le rattachement personnel est conservé.</p>'+(tables.ATELIERS||[]).map(w=>'<label class="access-check"><input type="checkbox" name="managed" value="'+w.id+'" '+(A.ids(p.Ateliers_geres).includes(w.id)?'checked':'')+'>'+esc(w.Code)+'</label>').join('')+'</fieldset><p id="access-error" role="alert"></p><div id="access-review" hidden></div><button class="primary" id="access-review-button" type="submit">Vérifier les modifications</button><button class="primary" id="access-confirm" type="button" hidden>Confirmer et enregistrer dans Grist</button></form>','Modifier les accès');
+    let draft=null;
+    const hideReview=()=>{draft=null;$('access-review').hidden=true;$('access-confirm').hidden=true;$('access-review-button').hidden=false;};
+    $('access-editor').addEventListener('change',hideReview);
+    $('access-editor').addEventListener('submit',e=>{
+      e.preventDefault();$('access-error').textContent='';
+      try{
+        const proposed={Role_acces:$('access-role').value,Acces_actif:$('access-enabled').checked,Ateliers_geres:[...$('access-editor').querySelectorAll('[name="managed"]:checked')].map(c=>Number(c.value))};
+        const plan=A.prepare(tables.COLLABORATEURS,id,proposed,tables.ATELIERS);
+        if(!Object.keys(plan.fields).length){$('access-error').textContent='Aucune modification.';return;}
+        const display=(key,value)=>key==='Acces_actif'?(value?'Activé':'Désactivé'):key==='Ateliers_geres'?(value.map(workshopShort).join(', ')||'Aucun'):(value||'Non attribué');
+        const labels={Role_acces:'Rôle',Acces_actif:'Accès actif',Ateliers_geres:'Ateliers gérés'};
+        $('access-review').innerHTML='<h3>Modifications à confirmer</h3>'+Object.keys(plan.fields).map(key=>'<p><strong>'+labels[key]+'</strong><br>'+esc(display(key,plan.before[key]))+' → '+esc(display(key,plan.next[key]))+'</p>').join('')+'<p>Ces changements modifient les autorisations de cette personne. La case Accès actif ne remplace pas une invitation au document.</p>';
+        $('access-review').hidden=false;$('access-confirm').hidden=false;$('access-review-button').hidden=true;draft=plan;
+      }catch(err){$('access-error').textContent=err.message;}
+    });
+    $('access-confirm').addEventListener('click',async()=>{
+      if(!draft||accessSaving||!canManage())return;
+      accessSaving=true;$('access-confirm').disabled=true;$('access-error').textContent='';
+      try{
+        const latest=columnarRows(await window.grist.docApi.fetchTable('COLLABORATEURS'));
+        if(!A.canManage(latest,true))throw Error('Vos droits ont changé. Recharger le widget.');
+        const current=latest.find(r=>r.id===id);
+        if(!current||JSON.stringify(A.state(current))!==JSON.stringify(initial))throw Error('Cette fiche a été modifiée entre-temps. Fermez la fiche et actualisez avant de recommencer.');
+        const checked=A.prepare(latest,id,draft.next,tables.ATELIERS);
+        await window.grist.docApi.applyUserActions([['UpdateRecord','COLLABORATEURS',id,checked.fields]]);
+        const verify=columnarRows(await window.grist.docApi.fetchTable('COLLABORATEURS')).find(r=>r.id===id);
+        if(!verify||JSON.stringify(A.state(verify))!==JSON.stringify(checked.next))throw Error('La vérification de l’enregistrement a échoué. Actualisez la liste avant toute nouvelle tentative.');
+        closeDrawer();await refreshLive();toast('Accès mis à jour dans Grist.');
+      }catch(err){if($('access-error'))$('access-error').textContent='Enregistrement non confirmé : '+err.message;if($('access-confirm'))$('access-confirm').disabled=false;}
+      finally{accessSaving=false;}
+    });
+  }
+
+  const renderers={overview,workshops,partners,themes,activities,access};
   function render(){
+    if(state.view==='access'&&!canManage())state.view='overview';
     const def=definitions[state.view];
-    $('navigation').innerHTML=Object.entries(definitions).map(([key,d])=>'<a href="#view='+key+'" class="nav-link '+(key===state.view?'active':'')+'" data-nav="'+key+'" '+(key===state.view?'aria-current="page"':'')+' title="'+d.label+'">'+icon(d.icon)+'<span class="nav-text">'+d.label+'</span></a>').join('');
+    $('filters').hidden=state.view==='access';
+    $('export').hidden=state.view==='access';
+    $('navigation').innerHTML=Object.entries(definitions).filter(([key])=>key!=='access'||canManage()).map(([key,d])=>'<a href="#view='+key+'" class="nav-link '+(key===state.view?'active':'')+'" data-nav="'+key+'" '+(key===state.view?'aria-current="page"':'')+' title="'+d.label+'">'+icon(d.icon)+'<span class="nav-text">'+d.label+'</span></a>').join('');
     $('breadcrumb').textContent=def.label;$('page-title').textContent=def.title;$('page-description').textContent=def.description;$('page-description').hidden=!def.description;
     $('eyebrow').textContent=state.workshop?(state.workshop.includes('|')?state.workshop.split('|').length+' ateliers sélectionnés':workshopName(Number(state.workshop)))+' · VUE FILTRÉE':'DIRECTION TERRITORIALE · GRAND EST';
     if(!loaded)return;
@@ -284,11 +337,14 @@
     $('source-notice').hidden=embedded;
     $('source-notice').textContent=source==='local'&&simulation?'SIMULATION — Jeu fictif enrichi pour tester les vues. Aucune modification de Grist.':source==='local'?'APERÇU LOCAL — Données de votre document au '+new Date(snapshotAt).toLocaleString('fr-FR')+'. Aucune modification possible.':'DÉMONSTRATION — Données entièrement synthétiques. Pour lire votre document, ouvrir cette URL dans un widget personnalisé Grist.';
     $('source-notice').classList.remove('error');
-    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+' · lecture seule · v0.4';
+    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.5';
     writeRoute();
     bindContent();
   }
   function bindContent(){
+    $('access-search')?.addEventListener('input',e=>{accessSearch=e.target.value;accessPage=1;const pos=e.target.selectionStart;render();$('access-search').focus({preventScroll:true});if(pos!==null)$('access-search').setSelectionRange(pos,pos)});
+    document.querySelectorAll('[data-access-edit]').forEach(b=>b.addEventListener('click',()=>editAccess(Number(b.dataset.accessEdit))));
+    document.querySelectorAll('[data-access-step]').forEach(b=>b.addEventListener('click',()=>{accessPage+=Number(b.dataset.accessStep);render();$('access-search').focus({preventScroll:true})}));
     document.querySelectorAll('[data-theme-chart]').forEach(b=>b.addEventListener('click',()=>{themeChart=b.dataset.themeChart;render()}));
     $('partner-search')?.addEventListener('input',e=>{partnerSearch=e.target.value;partnerPage=1;const cursor=e.target.selectionStart;render();$('partner-search').focus({preventScroll:true});if(cursor!==null)$('partner-search').setSelectionRange(cursor,cursor)});
     [['partner-prev',-1],['partner-next',1]].forEach(([id,step])=>$(id)?.addEventListener('click',()=>{partnerPage+=step;render();$('partner-search')?.focus({preventScroll:true})}));
@@ -365,7 +421,7 @@
       '<div class="drawer-definition"><strong>Personnes mobilisées</strong><p>Référents et intervenants distincts. Une personne présente dans les deux rôles sur une activité n’est comptée qu’une fois. Le nombre d’activités associées ne mesure pas son temps de travail.</p></div>'+
       '<div class="drawer-definition"><strong>Partenaires et catégories</strong><p>Le référentiel PARTENAIRES constitue la source. Organisme et financeur ne sont pas assimilés aux partenaires. Une activité peut être représentée dans plusieurs catégories : leurs totaux ne s’additionnent pas. Un partenaire sans catégorie figure dans « À catégoriser ».</p></div>'+
       '<div class="drawer-definition"><strong>Programmation mensuelle</strong><p>Les activités sont regroupées à leur première date prévue ou à la date de contact pour un démarchage. Une activité répartie sur plusieurs dates n’est pas ventilée automatiquement. Le calendrier est annuel même lorsque le filtre global couvre toutes les années.</p></div>'+
-      '<div class="drawer-definition"><strong>Noticia et droits</strong><p>Aucun import Noticia n’est nécessaire. Seuls les identifiants facultatifs sont affichés pour les formations PDFC-PrAF. Cette v0.1 ne définit pas de nouvelles règles d’accès et ne réalise aucune écriture dans Grist.</p></div>','Définitions des indicateurs');
+      '<div class="drawer-definition"><strong>Noticia et droits</strong><p>Aucun import Noticia n’est nécessaire. Seuls les identifiants facultatifs sont affichés pour les formations PDFC-PrAF. Les vues suivent les permissions Grist. Seule la page de gestion des accès permet des modifications, après confirmation et selon les droits de l’utilisateur.</p></div>','Définitions des indicateurs');
   }
   function toast(message){$('toast').textContent=message;$('toast').hidden=false;setTimeout(()=>$('toast').hidden=true,4500)}
   function exportCsv(){
@@ -444,13 +500,13 @@
     const sdk=document.createElement('script');sdk.src='https://docs.getgrist.com/grist-plugin-api.js';
     sdk.onload=()=>{
       live=true;
-      // Grist requires full access to read multiple tables. This widget only calls fetchTable.
+      // Grist requires full access for multi-table reads and the ACL-controlled access editor.
       window.grist.ready({requiredAccess:'full'});
       window.grist.onOptions((options,interaction)=>{if(interaction?.access_level==='full'||interaction?.accessLevel==='full')refreshLive()});
       let timer;
       window.grist.onRecords(()=>{clearTimeout(timer);timer=setTimeout(refreshLive,150)});
       refreshLive();
-      const safeRefresh=()=>{if(!document.hidden&&$('drawer').hidden&&!document.querySelector('#filters details[open]'))refreshLive()};
+      const safeRefresh=()=>{if(!document.hidden&&$('drawer').hidden&&!document.querySelector('#filters details[open]')&&!accessSaving)refreshLive()};
       window.addEventListener('focus',safeRefresh);
       document.addEventListener('visibilitychange',safeRefresh);
       setInterval(safeRefresh,30000);
