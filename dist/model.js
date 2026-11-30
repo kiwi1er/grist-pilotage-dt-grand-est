@@ -10,6 +10,15 @@
     return Number.isFinite(d.valueOf())?d:null;
   }
   const activityDate=a=>date(a.Type_d_activite==='Démarchage'?a.Date_contact:a.Date_prevue);
+  const relanceDate=a=>date(a.Date_relance)||date(a.Date_echeance_COQ);
+  function sortActivities(rows,direction='asc',basis='activity'){
+    const getDate=basis==='relance'?relanceDate:activityDate;
+    return [...rows].sort((a,b)=>{
+      const left=getDate(a),right=getDate(b);
+      if(!left||!right)return left?-1:right?1:0;
+      return (left.valueOf()-right.valueOf())*(direction==='desc'?-1:1);
+    });
+  }
   const year=a=>activityDate(a)?.getUTCFullYear()??null;
   const schoolYear=a=>{const d=activityDate(a);return d?d.getUTCFullYear()-(d.getUTCMonth()<8?1:0):null;};
   const schoolStart=value=>/^school:\d{4}$/.test(String(value))?Number(String(value).slice(7)):null;
@@ -87,7 +96,7 @@
     };
     return '\uFEFF'+[columns.map(c=>cell(c.label)).join(';'),...rows.map(r=>columns.map(c=>cell(c.value(r))).join(';'))].join('\r\n');
   }
-  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,year,schoolYear,schoolStart,yearLabel,matchesYear,yearChoices,calendarMonths,filter,summary,group,csv};
+  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,relanceDate,sortActivities,year,schoolYear,schoolStart,yearLabel,matchesYear,yearChoices,calendarMonths,filter,summary,group,csv};
   if(typeof module!=='undefined'&&module.exports)module.exports=model;
   root.PilotageModel=model;
 })(typeof globalThis!=='undefined'?globalThis:this);

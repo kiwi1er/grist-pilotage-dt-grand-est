@@ -37,3 +37,14 @@ Années scolaires du 1er septembre au 31 août ajoutées au choix d’année, en
 Validation : 29 tests passent, dont les frontières août/septembre, la date de contact du démarchage, le croisement mois/période et le calendrier sur deux années. Vérification visuelle du calendrier, du clic mensuel, de la réinitialisation et du retour à l’année civile. Aucune modification de données, de formulaires ou de droits Grist pour cette évolution.
 
 Suite du point 2 à traiter progressivement, un ajustement à la fois : temporalité mensuelle et regroupements ; recherche textuelle des personnes ; visibilité des filtres actifs ; tris des tableaux ; retour après consultation ; recette CSV ; aperçu des activités au survol ; lecture de la mobilisation sur les deux mois à venir ; contrôle des indicateurs, annulations, alertes et explications. Chaque point doit commencer par une vérification de l’existant. La partie 1 du compte rendu est différée à la demande de l’utilisateur.
+
+
+## v0.7.1 — tris chronologiques des listes
+
+Demande précisée par l’utilisateur : afficher les activités des plus récentes aux plus anciennes ou inversement, plutôt que déplacer le filtre de mois. Toutes les activités conserve les tris par intitulé et atelier et ajoute les deux sens de date ; les listes ouvertes depuis le calendrier bénéficient du même sélecteur. Le tri est conservé après consultation et dans le lien de la vue.
+
+La vue d’ensemble affiche désormais une colonne Échéance de relance et un tri chronologique sur la date de relance renseignée, ou l’échéance COQ en son absence. Aucun remplacement par la date de l’activité : ce serait une information différente. Les critères d’inclusion des relances restent inchangés. Tri appliqué avant de retenir les cinq lignes de l’aperçu ; le lien Ouvrir la liste conserve son sens et expose les deux dates dans la liste complète. Les activités sans date restent en fin de liste dans les deux sens.
+
+Dans Ateliers & programmation, le détail des coopérations propose le même choix, au sein de chaque groupe de coopération. Le calendrier et les tableaux de personnes restent inchangés. Partenaires et Thématiques ne sont pas modifiés.
+
+Validation : 32 tests passent, avec dates manquantes, invalides, identiques, date de contact du démarchage et priorité de l’échéance de relance sur COQ. Simulation de sept relances : tri ascendant/descendant avant limite de cinq, liste complète, conservation à la fermeture et au rechargement, tri des coopérations et inspection visuelle. Le jeu de simulation reste local dans preview/ et ne doit pas être publié.

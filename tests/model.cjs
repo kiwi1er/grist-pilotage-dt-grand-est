@@ -2,6 +2,24 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const M=require('../dist/model.js');
 
+test('tri chronologique : deux sens, date de contact pour démarchage et sans date toujours à la fin',()=>{
+ const rows=[{id:1,Date_prevue:'2026-05-01'},{id:2,Type_d_activite:'Démarchage',Date_contact:'2026-01-10',Date_prevue:'2026-12-01'},{id:3},{id:4,Date_prevue:'2026-08-01'},{id:5,Date_prevue:'invalide'}];
+ assert.deepEqual(M.sortActivities(rows).map(r=>r.id),[2,1,4,3,5]);
+ assert.deepEqual(M.sortActivities(rows,'desc').map(r=>r.id),[4,1,2,3,5]);
+ assert.deepEqual(rows.map(r=>r.id),[1,2,3,4,5]);
+});
+test('tri relances : échéance explicite prioritaire sur COQ, aucun remplacement par la date d’activité',()=>{
+ const rows=[{id:1,Date_relance:'2026-06-01',Date_echeance_COQ:'2026-01-01'},{id:2,Date_echeance_COQ:'2026-02-01'},{id:3,Date_prevue:'2026-01-01'},{id:4,Date_relance:'2026-03-01'}];
+ assert.deepEqual(M.sortActivities(rows,'asc','relance').map(r=>r.id),[2,4,1,3]);
+ assert.deepEqual(M.sortActivities(rows,'desc','relance').map(r=>r.id),[1,4,2,3]);
+ assert.equal(M.relanceDate(rows[2]),null);
+});
+test('tri des dates : valeurs identiques stables et date numérique zéro conservée',()=>{
+ const rows=[{id:1,Date_prevue:0},{id:2,Date_prevue:'2026-01-01'},{id:3,Date_prevue:'2026-01-01'},{id:4}];
+ assert.deepEqual(M.sortActivities(rows,'desc').map(r=>r.id),[2,3,1,4]);
+ assert.deepEqual(M.sortActivities(rows,'asc').map(r=>r.id),[1,2,3,4]);
+});
+
 test('année scolaire : bornes septembre-août, années civiles conservées et dates manquantes exclues',()=>{
  const row=(id,d)=>({id,Date_prevue:d,Type_d_activite:'Action interne'});
  const rows=[row(1,'2026-08-31'),row(2,'2026-09-01'),row(3,'2027-08-31'),row(4,'2027-09-01'),row(5,null)];
