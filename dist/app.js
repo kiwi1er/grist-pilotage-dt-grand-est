@@ -31,7 +31,7 @@
   const relanceDateLabel=a=>{const d=M.relanceDate(a);return d?date(d.toISOString()):'Non renseignée';};
   let themeChart='profiles';
   let partnerChart='profiles',partnerSearch='',partnerPage=1,partnerSelection='';
-  let staffSearch='',staffPages={},staffSelection='',staffOthersOpen=false;
+  let staffSort='desc',staffSearch='',staffPages={},staffSelection='',staffOthersOpen=false;
   const readRoute=()=>{
     const p=new URLSearchParams(location.hash.slice(1));
     ['view','year','workshop','scope','person','type','status','theme','month','period','alerts','search'].forEach(k=>state[k]=p.get(k)||'');
@@ -205,7 +205,7 @@
     const controls='<div class="inline-controls">'+('<select id="planning-year" aria-label="Année du calendrier">'+yearOptions(planningYear)+'</select>')+'<select id="planning-metric" aria-label="Indicateur du calendrier"><option value="hours" '+(state.metric==='hours'?'selected':'')+'>Durée des activités</option><option value="count" '+(state.metric==='count'?'selected':'')+'>Nombre d’activités</option></select></div>';
     const staffCounts=new Map();
     data.forEach(a=>{const ids=new Set([...M.list(a.Intervenants),...(a.Referent_de_l_action?[a.Referent_de_l_action]:[])]);ids.forEach(id=>{if(!staffCounts.has(id))staffCounts.set(id,[]);staffCounts.get(id).push(a)})});
-    const staff=[...staffCounts].map(([id,rs])=>({id,rs})).sort((a,b)=>b.rs.length-a.rs.length);
+    const staff=[...staffCounts].map(([id,rs])=>({id,rs})).sort((a,b)=>(staffSort==='asc'?a.rs.length-b.rs.length:b.rs.length-a.rs.length)||name('COLLABORATEURS',a.id).localeCompare(name('COLLABORATEURS',b.id),'fr',{sensitivity:'base'})||a.id-b.id);
     const teamMode=state.scope==='team';
     const teamIds=new Set(M.teamMembers(tables.COLLABORATEURS||[],state.workshop));
     const teamStaff=staff.filter(p=>teamIds.has(String(p.id)));
@@ -218,16 +218,16 @@
       const pages=Math.max(1,Math.ceil(found.length/10));
       const page=Math.min(staffPages[key]||1,pages);staffPages[key]=page;
       const shown=found.slice((page-1)*10,page*10);
-      const table=shown.length?'<div class="table-wrap"><table><thead><tr><th>Personne</th><th>Rattachement</th><th class="num">Activités</th></tr></thead><tbody>'+shown.map(p=>'<tr><td><button class="text-button" data-person="'+p.id+'">'+esc(name('COLLABORATEURS',p.id))+'</button></td><td>'+esc(workshopShort(lookups.COLLABORATEURS?.get(p.id)?.Rattachements))+'</td><td class="num">'+p.rs.length+'</td></tr>').join('')+'</tbody></table></div>':empty(staffSearch?'Aucun nom correspondant':'Aucune personne renseignée','Modifier la recherche ou les filtres.');
+      const table=shown.length?'<div class="table-wrap"><table><thead><tr><th>Personne</th><th>Rattachement</th><th class="num" aria-sort="'+(staffSort==='asc'?'ascending':'descending')+'">Activités</th></tr></thead><tbody>'+shown.map(p=>'<tr><td><button class="text-button" data-person="'+p.id+'">'+esc(name('COLLABORATEURS',p.id))+'</button></td><td>'+esc(workshopShort(lookups.COLLABORATEURS?.get(p.id)?.Rattachements))+'</td><td class="num">'+p.rs.length+'</td></tr>').join('')+'</tbody></table></div>':empty(staffSearch?'Aucun nom correspondant':'Aucune personne renseignée','Modifier la recherche ou les filtres.');
       return table+'<div class="pagination"><span>'+found.length+' personne(s)'+(staffSearch?' sur '+items.length:'')+'</span>'+(pages>1?'<div>Page '+page+' / '+pages+' <button type="button" data-staff-page="'+key+'" data-step="-1" '+(page===1?'disabled':'')+'>Précédentes</button><button type="button" data-staff-page="'+key+'" data-step="1" '+(page===pages?'disabled':'')+'>Voir les suivantes</button></div>':'')+'</div>';
     };
-    const staffBody='<div class="table-toolbar"><input class="search" id="staff-search" type="search" aria-label="Rechercher une personne mobilisée" placeholder="Rechercher une personne…" value="'+esc(staffSearch)+'"></div>'+(teamMode?'<h3>Membres de l’équipe · '+teamStaff.length+'</h3>'+staffTable(teamStaff,'team')+'<details id="staff-others" '+(staffOthersOpen||staffSearch?'open':'')+'><summary>Autres personnes associées · '+otherStaff.length+'</summary>'+staffTable(otherStaff,'others')+'</details>':staffTable(staff,'all'));
+    const staffBody='<div class="table-toolbar"><input class="search" id="staff-search" type="search" aria-label="Rechercher une personne mobilisée" placeholder="Rechercher une personne…" value="'+esc(staffSearch)+'"><select id="staff-sort" aria-label="Trier les personnes par nombre d’activités"><option value="desc" '+(staffSort==='desc'?'selected':'')+'>Plus grand nombre d’activités</option><option value="asc" '+(staffSort==='asc'?'selected':'')+'>Plus petit nombre d’activités</option></select></div>'+(teamMode?'<h3>Membres de l’équipe · '+teamStaff.length+'</h3>'+staffTable(teamStaff,'team')+'<details id="staff-others" '+(staffOthersOpen||staffSearch?'open':'')+'><summary>Autres personnes associées · '+otherStaff.length+'</summary>'+staffTable(otherStaff,'others')+'</details>':staffTable(staff,'all'));
     const singleWorkshop=state.scope!=='team'&&!!state.workshop&&!state.workshop.includes('|');
     const volumePanel=singleWorkshop?panel('La répartition des activités de cet atelier','Heures prévues par type · hors annulées',basicBars(types.map(label=>({label,value:M.summary(data.filter(a=>a.Type_d_activite===label)).plannedHours})))):panel('Volumes d’activité par atelier','Heures prévues · atelier organisateur',legend()+workshopBars(data,'hours'));
     return '<div class="selection-context"><strong>Sélection affichée</strong><span>'+scope+'</span></div><div class="kpis">'+kpi('Activités sélectionnées',s.total,'','Activités de la sélection ci-dessus',true)+kpi(teamMode?'Durée des activités concernées':'Heures prévues des activités',fmt(s.plannedHours,1),'h',(teamMode?'Durée complète des activités, sans attribution par personne':'Activités organisées par les ateliers sélectionnés')+' · hors annulées · '+s.missingPlannedDuration+' durée(s) absente(s)')+kpi('Durée moyenne réalisée',singleType?fmt(s.averageDuration,1):'—',singleType?'h':'',singleType?esc(state.type)+' · '+s.durationCount+'/'+s.done+' durées renseignées':'Sélectionner un seul type pour lire une moyenne pertinente')+kpi(teamMode?'Membres de l’équipe mobilisés':'Personnes mobilisées',teamMode?teamStaff.length:staff.length,'',teamMode?otherStaff.length+' autre(s) personne(s) associée(s), présentée(s) séparément':'Référents et intervenants, tous rattachements confondus')+'</div>'+
       (teamMode?'<div class="callout"><strong>Activités impliquant l’équipe de '+esc(workshopShort(state.workshop))+'.</strong> Elles peuvent être organisées par d’autres ateliers. Les heures additionnent la durée complète de chaque activité une seule fois ; elles ne mesurent pas le temps de travail de l’équipe.</div>':'')+'<div class="callout warn"><strong>Durées d’activité renseignées.</strong> Les temps de préparation et de coordination par personne ainsi que la capacité disponible ne sont pas renseignés dans la structure actuelle. Le calendrier place chaque activité au mois de sa première date.</div>'+
       '<section class="panel"><div class="panel-head"><div><h2>La programmation au fil des mois</h2><p>'+esc(M.yearLabel(planningYear))+(state.year?' · même période que le filtre global':' · les indicateurs ci-dessus couvrent toutes les années')+' · cliquer sur une case pour ouvrir les activités</p></div>'+controls+'</div>'+planning+'<div class="panel-foot"><div class="heat-legend"><span>Faible volume</span><i></i><span>Volume élevé</span></div>Teinte relative au maximum affiché ('+fmt(actualMax,1)+(state.metric==='hours'?' h':' activités')+'), sans seuil de surcharge. Un tiret indique un mois hors sélection. '+s.undated+' activité(s) sans date dans la sélection globale. Les heures des activités annulées sont exclues.</div></section>'+
-      '<div class="grid-equal section-spacer workshop-panels">'+volumePanel+panel('Qui est mobilisé ? · '+staff.length+' personnes','Référents et intervenants des activités sélectionnées',staffBody,'','Tri par nombre d’activités décroissant. Ce nombre ne mesure pas le temps de travail individuel.')+'</div>'+cooperationPanel();
+      '<div class="grid-equal section-spacer workshop-panels">'+volumePanel+panel('Qui est mobilisé ? · '+staff.length+' personnes','Référents et intervenants des activités sélectionnées',staffBody,'','Tri par nombre d’activités '+(staffSort==='asc'?'croissant':'décroissant')+'. À nombre égal, ordre alphabétique. Ce nombre ne mesure pas le temps de travail individuel.')+'</div>'+cooperationPanel();
   }
   function partners(data){
     const ids=new Set(data.flatMap(a=>M.list(a.Partenaires)));
@@ -379,7 +379,7 @@
     $('source-notice').hidden=embedded;
     $('source-notice').textContent=source==='local'&&simulation?'SIMULATION — Jeu fictif enrichi pour tester les vues. Aucune modification de Grist.':source==='local'?'APERÇU LOCAL — Données de votre document au '+new Date(snapshotAt).toLocaleString('fr-FR')+'. Aucune modification possible.':'DÉMONSTRATION — Données entièrement synthétiques. Pour lire votre document, ouvrir cette URL dans un widget personnalisé Grist.';
     $('source-notice').classList.remove('error');
-    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.7.3';
+    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.7.4';
     writeRoute();
     bindContent();
   }
@@ -399,6 +399,7 @@
       document.querySelectorAll('[data-partner-activity]').forEach(button=>button.addEventListener('click',()=>openActivity(Number(button.dataset.partnerActivity))));
     }));
     $('staff-others')?.addEventListener('toggle',e=>{staffOthersOpen=e.target.open});
+    $('staff-sort')?.addEventListener('change',e=>{staffSort=e.target.value;staffPages={};render();$('staff-sort')?.focus({preventScroll:true})});
     $('staff-search')?.addEventListener('input',e=>{staffSearch=e.target.value;staffPages={};const cursor=e.target.selectionStart;render();$('staff-search').focus();if(cursor!==null)$('staff-search').setSelectionRange(cursor,cursor)});
     document.querySelectorAll('[data-staff-page]').forEach(b=>b.addEventListener('click',()=>{const key=b.dataset.staffPage;staffPages[key]=(staffPages[key]||1)+Number(b.dataset.step);render();$('staff-search')?.focus({preventScroll:true})}));
     document.querySelectorAll('[data-cooperation-workshop]').forEach(b=>b.addEventListener('click',()=>openCooperation(b.dataset.cooperationWorkshop,b.dataset.cooperationDirection)));

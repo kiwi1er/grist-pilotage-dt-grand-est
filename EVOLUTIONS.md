@@ -64,3 +64,12 @@ Une ligne de boutons sous les filtres récapitule les années civiles ou scolair
 La zone est masquée sans sélection et sur la gestion des accès. Chaque bouton possède un nom accessible et le focus passe au bouton suivant après suppression, ou à Réinitialiser s’il ne reste rien.
 
 Vérification locale dans le navigateur : combinaison année, deux ateliers, deux personnes, type et tri descendant ; suppression d’un atelier en conservant les personnes ; suppression d’une personne ; ajout/retrait de recherche d’activité ; mode équipe puis retrait de son atelier ; mois et période indépendants ; réinitialisation retrouvant les 84 activités du jeu synthétique. Inspection visuelle de la ligne de filtres. Aucune écriture de données ou de permissions Grist.
+
+
+## v0.7.4 — tri du tableau Qui est mobilisé ?
+
+Le tableau Ateliers & programmation / Qui est mobilisé ? propose Plus grand nombre d’activités et Plus petit nombre d’activités. Le classement s’applique avant pagination et conserve la recherche. À nombre égal, ordre alphabétique, puis identifiant pour stabiliser les homonymes. Changer le sens ramène à la première page. Le sens sélectionné demeure lors des changements de filtre dans la session du widget.
+
+Le mode équipe conserve deux groupes séparés, triés dans le même sens : membres de l’équipe et autres personnes associées. Les personnes sans activité dans la sélection ne sont pas ajoutées ; le nombre d’activités ne mesure pas un temps de travail ni une disponibilité.
+
+Validation navigateur sur données synthétiques : vingt personnes avec huit ou neuf activités, deux sens et pagination, retour en page un lors d’une inversion, conservation de la recherche 08, mode équipe et groupes séparés. Contrôle visuel du sélecteur et du tableau. Aucune modification des données, calculs de volumes ou droits Grist.
