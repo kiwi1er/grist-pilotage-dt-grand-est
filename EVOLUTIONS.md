@@ -55,3 +55,12 @@ Validation : 32 tests passent, avec dates manquantes, invalides, identiques, dat
 Le filtre multisélection Personnes propose une recherche textuelle sur le libellé affiché. Recherche insensible aux accents et à la casse ; plusieurs termes peuvent être saisis dans un ordre différent. Seuls les noms correspondant à tous les termes restent affichés. Les cases cochées restent sélectionnées même lorsqu’une recherche les masque. Effacer la recherche ne retire aucune sélection ; Réinitialiser efface recherche et filtres. Aucun nom correspondant est signalé explicitement.
 
 Vérification dans le navigateur avec des personnes synthétiques : recherche REFERENT 08, sélection d’une personne, recherche 67 et deuxième sélection, absence de résultat, effacement de la recherche et réinitialisation générale. Les sélections masquées sont conservées, les compteurs et le lien de vue reflètent les deux personnes. Aucune modification des données ou permissions Grist.
+
+
+## v0.7.3 — filtres actifs visibles et retrait individuel
+
+Une ligne de boutons sous les filtres récapitule les années civiles ou scolaires, ateliers, personnes, types, états, mois, période, mode équipe et ciblages éventuels (thématique, relances, recherche d’activité). Chaque sélection possède sa propre croix. Le retrait d’une valeur multisélection conserve les autres valeurs et les autres filtres ; le sens du tri est conservé. Retirer l’atelier du mode équipe désactive aussi ce mode devenu sans atelier de référence. Réinitialiser reste le contrôle global.
+
+La zone est masquée sans sélection et sur la gestion des accès. Chaque bouton possède un nom accessible et le focus passe au bouton suivant après suppression, ou à Réinitialiser s’il ne reste rien.
+
+Vérification locale dans le navigateur : combinaison année, deux ateliers, deux personnes, type et tri descendant ; suppression d’un atelier en conservant les personnes ; suppression d’une personne ; ajout/retrait de recherche d’activité ; mode équipe puis retrait de son atelier ; mois et période indépendants ; réinitialisation retrouvant les 84 activités du jeu synthétique. Inspection visuelle de la ligne de filtres. Aucune écriture de données ou de permissions Grist.

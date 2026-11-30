@@ -1,6 +1,6 @@
 # Pilotage DT Grand Est — widget Grist
 
-Widget de programmation des activités de Réseau Canopé Grand Est. Code statique sur GitHub Pages, sans compilation ni serveur applicatif. Version v0.7.2 : recherche textuelle dans le filtre Personnes ; tri chronologique dans les activités, les relances et le détail des coopérations ; années civiles et scolaires dans les filtres et le calendrier. Les parcours de création et de suivi v0.6 ont été testés en vue Personnel et Directeur d’atelier.
+Widget de programmation des activités de Réseau Canopé Grand Est. Code statique sur GitHub Pages, sans compilation ni serveur applicatif. Version v0.7.3 : récapitulatif des filtres actifs et retrait individuel ; recherche textuelle dans le filtre Personnes ; tri chronologique dans les activités, les relances et le détail des coopérations ; années civiles et scolaires dans les filtres et le calendrier. Les parcours de création et de suivi v0.6 ont été testés en vue Personnel et Directeur d’atelier.
 
 ## Fonctions
 - Vue d’ensemble : volumes, états, thématiques, informations manquantes et relances.

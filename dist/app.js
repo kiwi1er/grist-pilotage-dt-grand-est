@@ -79,6 +79,22 @@
     if($('person-search-empty'))$('person-search-empty').hidden=visible>0;
     if($('person-search-clear'))$('person-search-clear').hidden=!personSearch;
   }
+  function renderActiveFilters(){
+    const chips=[];
+    const add=(key,label,value='')=>chips.push({key,label,value});
+    if(state.year)add('year',M.yearLabel(state.year));
+    const groups=[['workshop','Atelier',workshopShort],['person','Personne',id=>name('COLLABORATEURS',id)],['type','Type',v=>v],['status','État',v=>v]];
+    groups.forEach(([key,label,format])=>{if(state[key])state[key].split('|').forEach(value=>add(key,label+' : '+format(value),value))});
+    if(state.scope==='team')add('scope','Activités de son équipe');
+    if(state.month)add('month','Mois : '+months[Number(state.month)-1]);
+    if(state.period)add('period','Période : '+(lookups.PERIODES?.get(Number(state.period))?.Code||state.period));
+    if(state.theme)add('theme','Thématique : '+name('THEMATIQUES',state.theme));
+    if(state.alerts)add('alerts','Activités à relancer');
+    if(state.search&&state.view==='activities')add('search','Recherche : '+state.search);
+    const box=$('active-filters');
+    box.hidden=state.view==='access'||!chips.length;
+    box.innerHTML='<strong>Filtres actifs</strong>'+chips.map(c=>'<button type="button" class="filter-chip" data-remove-filter="'+c.key+'" data-filter-value="'+esc(c.value)+'" aria-label="'+esc('Retirer le filtre '+c.label)+'">'+esc(c.label)+' <span aria-hidden="true">×</span></button>').join('');
+  }
   function yearOptions(selected,placeholder){
     const choices=M.yearChoices(tables.ACTIVITES||[]);
     const groups=[['Années civiles',choices.civil.map(y=>({value:String(y),label:String(y)}))],['Années scolaires · septembre à août',choices.school.map(y=>({value:'school:'+y,label:y+'–'+(y+1)}))]];
@@ -353,6 +369,7 @@
     $('eyebrow').textContent=state.workshop?(state.workshop.includes('|')?state.workshop.split('|').length+' ateliers sélectionnés':workshopName(Number(state.workshop)))+' · VUE FILTRÉE':'DIRECTION TERRITORIALE · GRAND EST';
     if(!loaded)return;
     const data=rows();
+    renderActiveFilters();
     $('selection-count').textContent=data.length+' / '+(tables.ACTIVITES||[]).length+' activités';
     $('content').innerHTML=renderers[state.view](data);
     const embedded=source==='grist';
@@ -362,7 +379,7 @@
     $('source-notice').hidden=embedded;
     $('source-notice').textContent=source==='local'&&simulation?'SIMULATION — Jeu fictif enrichi pour tester les vues. Aucune modification de Grist.':source==='local'?'APERÇU LOCAL — Données de votre document au '+new Date(snapshotAt).toLocaleString('fr-FR')+'. Aucune modification possible.':'DÉMONSTRATION — Données entièrement synthétiques. Pour lire votre document, ouvrir cette URL dans un widget personnalisé Grist.';
     $('source-notice').classList.remove('error');
-    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.7.2';
+    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.7.3';
     writeRoute();
     bindContent();
   }
@@ -505,6 +522,16 @@
     render();
     $('filter-scope').addEventListener('change',e=>{state.scope=e.target.value;state.person='';state.page=1;populateFilters();render()});
     $('filters').addEventListener('submit',e=>e.preventDefault());
+    $('active-filters').addEventListener('click',e=>{
+      const button=e.target.closest('[data-remove-filter]');if(!button)return;
+      const index=[...$('active-filters').querySelectorAll('button')].indexOf(button);
+      const key=button.dataset.removeFilter,value=button.dataset.filterValue;
+      if(['workshop','person','type','status'].includes(key))state[key]=state[key].split('|').filter(v=>v!==value).join('|');
+      else state[key]='';
+      state.page=1;populateFilters();render();
+      const remaining=[...$('active-filters').querySelectorAll('button')];
+      (remaining[Math.min(index,remaining.length-1)]||$('reset')).focus({preventScroll:true});
+    });
     $('filters').addEventListener('input',e=>{if(e.target.id==='person-filter-search'){personSearch=e.target.value;filterPersonOptions()}});
     $('filters').addEventListener('click',e=>{if(e.target.id==='person-search-clear'){personSearch='';$('person-filter-search').value='';filterPersonOptions();$('person-filter-search').focus()}});
     ['year','month','period'].forEach(k=>$('filter-'+k).addEventListener('change',e=>{state[k]=e.target.value;state.page=1;render()}));
