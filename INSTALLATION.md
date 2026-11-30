@@ -110,3 +110,10 @@ La simulation locale est dans preview/editor-host.html, sans connexion à Grist 
 Après configuration Grist : vérifier une création de chaque type en vue Personnel, une création Directeur dans et hors de son périmètre, une édition autorisée et refusée, la conservation des affectations, les profils inactifs, et une personne Administrateur non OWNER. Vérifier séparément les soumissions publiées encore utilisées. Les tests locaux ne remplacent pas cette recette serveur.
 
 Publier ensuite les fichiers dist/ et mettre l’URL du widget à `https://kiwi1er.github.io/grist-pilotage-dt-grand-est/dist/?v=0.6`. Le paramètre évite la réutilisation de l’ancienne page en cache.
+
+
+## v0.8 — migration des périodes
+
+Utiliser `https://kiwi1er.github.io/grist-pilotage-dt-grand-est/dist/?v=0.8`. La table PERIODES n’est plus lue par le widget et ne figure plus dans tableNames. Les mois/trimestres/semestres sont générés automatiquement pour l’année civile ou scolaire choisie.
+
+Ordre de nettoyage Grist : sauvegarde privée déjà préparée ; validation de la suppression de la colonne calculée ACTIVITES.Periode ; contrôle de l’absence de références ; validation de la suppression de PERIODES. Ne plus approuver la demande antérieure d’ajout des colonnes Type_periode et Calendrier, devenue sans objet. Aucun nouveau référentiel de remplacement ne doit être créé.

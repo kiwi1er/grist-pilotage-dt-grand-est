@@ -73,3 +73,26 @@ Le tableau Ateliers & programmation / Qui est mobilisé ? propose Plus grand nom
 Le mode équipe conserve deux groupes séparés, triés dans le même sens : membres de l’équipe et autres personnes associées. Les personnes sans activité dans la sélection ne sont pas ajoutées ; le nombre d’activités ne mesure pas un temps de travail ni une disponibilité.
 
 Validation navigateur sur données synthétiques : vingt personnes avec huit ou neuf activités, deux sens et pagination, retour en page un lors d’une inversion, conservation de la recherche 08, mode équipe et groupes séparés. Contrôle visuel du sélecteur et du tableau. Aucune modification des données, calculs de volumes ou droits Grist.
+
+## Recette navigation — v0.7.4, aucune modification de code
+
+Point 2.1, retour après consultation : vérifié dans le navigateur en lecture sur données synthétiques. Liste Toutes les activités, filtre année civile 2026, tri décroissant, page 2 (lignes 16–30 sur 80). Après ouverture et fermeture d’une fiche, page, ordre des identifiants et filtres conservés. Position de défilement 944,5 px conservée pour la fiche en bas de page ; position 289,5 px conservée pour une ligne intermédiaire avec la croix et avec Échap. Le focus revient au bouton de l’activité consultée. Aucune correction nécessaire pour ce parcours de consultation, aucune nouvelle publication. Cette recette ne porte pas sur une édition ou une modification concurrente pendant l’ouverture.
+
+## Ordre des travaux confirmé par l’utilisateur
+
+Les exports CSV sont reportés à la toute fin, après traitement des parties 1 et 2 de la note du 13 novembre. La vérification CSV commencée n’est pas considérée terminée. Reprendre maintenant les périodes mensuelles, trimestrielles et semestrielles, puis les autres points 2.2 et 2.3. La partie 1 reste différée pour l’instant. Ne pas modifier le format CSV pendant ces ajustements.
+
+
+## v0.8 — périodes automatiques, indépendantes de PERIODES
+
+Décision utilisateur : ne plus maintenir chaque année un référentiel de dates régulières. Le filtre Mois est conservé, et Trimestre ou semestre remplace Période Grist. Les trimestres sont quatre blocs de trois mois, les semestres deux blocs de six mois, à partir de janvier en année civile ou septembre en année scolaire. Les options affichent leurs dates exactes. Ces blocs ne prétendent pas représenter les trimestres scolaires officiels.
+
+Le trimestre/semestre exige une année choisie. Choisir un mois efface le regroupement et réciproquement ; les filtres sont donc lisibles et sans intersection involontaire entre deux périodes. Le retrait de l’année retire aussi le regroupement. Un mois sans année continue de filtrer toutes les années. Le clic dans le calendrier remplace le regroupement par le mois ciblé. Les anciens identifiants numériques du filtre Période Grist ne sont plus appliqués dans les liens.
+
+Plus aucun appel ni dépendance à PERIODES dans le code du widget. Le modèle reçoit seulement l’année et un code t1–t4 ou s1–s2. La liste des années reste déduite des dates des activités accessibles : une activité en 2029 fait apparaître automatiquement les années correspondantes. Aucune création annuelle de références n’est nécessaire. Aucun changement de format ou de contenu du CSV pour cette évolution ; sa recette reste différée.
+
+Audit des neuf tables Grist : seule dépendance trouvée dans les colonnes/formules accessibles, ACTIVITES.Periode (Ref:PERIODES calculée). Aucun champ Periode dans les quatre formulaires recopiés ni dans les champs envoyés par les éditeurs du widget. Sauvegarde privée hors dépôt des huit anciennes périodes, de leur schéma et de la formule. La demande précédente d’ajout de Découpage/Calendrier est abandonnée.
+
+Nettoyage à exécuter avec les validations humaines du connecteur, après publication : supprimer d’abord la colonne calculée ACTIVITES.Periode ; vérifier les schémas ; supprimer ensuite PERIODES. Les dates des activités et les autres colonnes restent intactes. La vérification exhaustive des configurations d’applications externes n’est pas exposée par le connecteur ; la recette Grist du widget reste à confirmer après nettoyage.
+
+Validation : 36 tests passent. Bornes inclusives, 2029 civil, 2029–2030 scolaire, février bissextile, couverture continue des quatre trimestres et deux semestres, et date de contact du démarchage. Simulation navigateur sans table PERIODES : trimestre décembre 2029–février 2030, totaux, calendrier, coopérations, clic mensuel, semestre mars–août 2030, passage à l’année civile et retrait de l’année.

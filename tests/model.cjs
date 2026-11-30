@@ -2,6 +2,35 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const M=require('../dist/model.js');
 
+test('périodes automatiques : trimestres et semestres civils en 2029 sans référentiel',()=>{
+ const iso=n=>new Date(n*1000).toISOString().slice(0,10);
+ for(const [code,start,end] of [['t1','2029-01-01','2029-03-31'],['t4','2029-10-01','2029-12-31'],['s1','2029-01-01','2029-06-30'],['s2','2029-07-01','2029-12-31']]){
+  const p=M.periodWindow('2029',code);assert.equal(iso(p.fromDate),start);assert.equal(iso(p.toDate),end);
+ }
+ assert.equal(M.periodWindow('', 't1'),null);assert.equal(M.periodWindow('2029','1'),null);assert.equal(M.periodWindow('2029','t5'),null);
+});
+test('périodes scolaires automatiques : passage d’année et février bissextile',()=>{
+ const iso=n=>new Date(n*1000).toISOString().slice(0,10);
+ const p=M.periodWindow('school:2029','t2');assert.equal(iso(p.fromDate),'2029-12-01');assert.equal(iso(p.toDate),'2030-02-28');
+ const s=M.periodWindow('school:2029','s2');assert.equal(iso(s.fromDate),'2030-03-01');assert.equal(iso(s.toDate),'2030-08-31');
+ assert.equal(iso(M.periodWindow('school:2027','s1').toDate),'2028-02-29');
+});
+test('les blocs de chaque découpage couvrent toute l’année choisie, sans trou ni chevauchement',()=>{
+ for(const year of ['2029','2030','school:2029','school:2027'])for(const [prefix,n] of [['t',4],['s',2]]){
+  const windows=Array.from({length:n},(_,i)=>M.periodWindow(year,prefix+(i+1)));
+  for(let i=1;i<n;i++)assert.equal(windows[i].fromDate,windows[i-1].toDate+86400);
+  const calendar=M.calendarMonths(year),first=calendar[0],last=calendar[11];
+  assert.equal(windows[0].fromDate,Date.UTC(first.year,first.month,1)/1000);
+  assert.equal(windows[n-1].toDate,Date.UTC(last.year,last.month+1,0)/1000);
+ }
+});
+test('filtres automatiques inclusifs, sans date exclue et date du démarchage respectée',()=>{
+ const rows=[{id:1,Date_prevue:'2029-11-30'},{id:2,Date_prevue:'2029-12-01'},{id:3,Date_prevue:'2030-02-28'},{id:4,Date_prevue:'2030-03-01'},{id:5},{id:6,Type_d_activite:'Démarchage',Date_contact:'2030-01-10',Date_prevue:'2030-04-01'}];
+ assert.deepEqual(M.filter(rows,{year:'school:2029',period:'t2'}).map(r=>r.id),[2,3,6]);
+ assert.deepEqual(M.filter(rows,{year:'school:2029',period:'s2'}).map(r=>r.id),[4]);
+ assert.deepEqual(M.filter(rows,{}).map(r=>r.id),[1,2,3,4,5,6]);
+});
+
 test('tri chronologique : deux sens, date de contact pour démarchage et sans date toujours à la fin',()=>{
  const rows=[{id:1,Date_prevue:'2026-05-01'},{id:2,Type_d_activite:'Démarchage',Date_contact:'2026-01-10',Date_prevue:'2026-12-01'},{id:3},{id:4,Date_prevue:'2026-08-01'},{id:5,Date_prevue:'invalide'}];
  assert.deepEqual(M.sortActivities(rows).map(r=>r.id),[2,1,4,3,5]);

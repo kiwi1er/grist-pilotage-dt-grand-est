@@ -32,6 +32,12 @@
     const school=schoolStart(value),start=school!==null?school:Number(value),offset=school!==null?8:0;
     return Array.from({length:12},(_,i)=>({year:start+Math.floor((i+offset)/12),month:(i+offset)%12}));
   }
+  function periodWindow(selectedYear,code){
+    if(!/^(?:school:)?\d{4}$/.test(String(selectedYear))||!/^(?:t[1-4]|s[12])$/.test(String(code)))return null;
+    const school=schoolStart(selectedYear),year=school!==null?school:Number(selectedYear);
+    const length=code[0]==='t'?3:6,offset=(school!==null?8:0)+(Number(code[1])-1)*length;
+    return {fromDate:Date.UTC(year,offset,1)/1000,toDate:Date.UTC(year,offset+length,0)/1000};
+  }
   const matches=(value,selected)=>!selected||String(selected).split("|").includes(String(value));
   function teamMembers(people,workshop){
     return people.filter(p=>matches(p.Rattachements,workshop)).map(p=>String(p.id));
@@ -50,6 +56,7 @@
     return [...edges.values()];
   }
   function filter(rows,f){
+    const period=periodWindow(f.year,f.period);
     return rows.filter(a=>matchesYear(a,f.year)
       &&(f.scope==='team'?((f.teamIds||[]).some(id=>String(a.Referent_de_l_action)===String(id)||list(a.Intervenants).some(v=>String(v)===String(id)))):matches(a.Atelier_organisateur,f.workshop))
       &&matches(a.Type_d_activite,f.type)
@@ -57,6 +64,7 @@
       &&(!f.person||matches(a.Referent_de_l_action,f.person)||list(a.Intervenants).some(id=>matches(id,f.person)))
       &&(!f.theme||String(a.Thematique)===String(f.theme))
       &&(!f.month||(activityDate(a)&&String(activityDate(a).getUTCMonth()+1)===String(f.month)))
+      &&(!period||(activityDate(a)&&activityDate(a)>=date(period.fromDate)&&activityDate(a)<=date(period.toDate)))
       &&(!f.fromDate||(activityDate(a)&&activityDate(a)>=date(f.fromDate)))
       &&(!f.toDate||(activityDate(a)&&activityDate(a)<=date(f.toDate)))
       &&(!f.alerts||a.Relance_COQ_a_prevoir||a.Etat_de_l_action==='À relancer'));
@@ -96,7 +104,7 @@
     };
     return '\uFEFF'+[columns.map(c=>cell(c.label)).join(';'),...rows.map(r=>columns.map(c=>cell(c.value(r))).join(';'))].join('\r\n');
   }
-  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,relanceDate,sortActivities,year,schoolYear,schoolStart,yearLabel,matchesYear,yearChoices,calendarMonths,filter,summary,group,csv};
+  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,relanceDate,sortActivities,year,schoolYear,schoolStart,yearLabel,matchesYear,yearChoices,calendarMonths,periodWindow,filter,summary,group,csv};
   if(typeof module!=='undefined'&&module.exports)module.exports=model;
   root.PilotageModel=model;
 })(typeof globalThis!=='undefined'?globalThis:this);
