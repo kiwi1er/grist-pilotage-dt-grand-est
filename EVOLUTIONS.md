@@ -96,3 +96,12 @@ Audit des neuf tables Grist : seule dépendance trouvée dans les colonnes/formu
 Nettoyage à exécuter avec les validations humaines du connecteur, après publication : supprimer d’abord la colonne calculée ACTIVITES.Periode ; vérifier les schémas ; supprimer ensuite PERIODES. Les dates des activités et les autres colonnes restent intactes. La vérification exhaustive des configurations d’applications externes n’est pas exposée par le connecteur ; la recette Grist du widget reste à confirmer après nettoyage.
 
 Validation : 36 tests passent. Bornes inclusives, 2029 civil, 2029–2030 scolaire, février bissextile, couverture continue des quatre trimestres et deux semestres, et date de contact du démarchage. Simulation navigateur sans table PERIODES : trimestre décembre 2029–février 2030, totaux, calendrier, coopérations, clic mensuel, semestre mars–août 2030, passage à l’année civile et retrait de l’année.
+
+
+## Nettoyage PERIODES confirmé
+
+Le connecteur confirme la suppression de ACTIVITES.Periode puis de PERIODES après validations humaines. Audit intermédiaire des neuf schémas : aucune dépendance restante dans les colonnes ou formules accessibles. Sauvegarde privée conservée.
+
+## v0.8.1 — aperçu du calendrier au survol
+
+Chaque case du calendrier propose une infobulle native avec les huit premières activités par date : date de référence, intitulé et état. Au-delà de huit, le nombre restant est indiqué. Les cases vides le précisent. Les contenus proviennent exactement des activités déjà filtrées et accessibles de la case. Le clic et les filtres sont conservés ; sur écran tactile, le clic ouvre toujours la liste complète. Aucun calcul d’indicateur, droit Grist ou export modifié.
