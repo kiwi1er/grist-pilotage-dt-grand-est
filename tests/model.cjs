@@ -1,6 +1,29 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const M=require('../dist/model.js');
+
+test('année scolaire : bornes septembre-août, années civiles conservées et dates manquantes exclues',()=>{
+ const row=(id,d)=>({id,Date_prevue:d,Type_d_activite:'Action interne'});
+ const rows=[row(1,'2026-08-31'),row(2,'2026-09-01'),row(3,'2027-08-31'),row(4,'2027-09-01'),row(5,null)];
+ assert.deepEqual(M.filter(rows,{year:'school:2026'}).map(r=>r.id),[2,3]);
+ assert.deepEqual(M.filter(rows,{year:'2026'}).map(r=>r.id),[1,2]);
+ assert.deepEqual(M.filter(rows,{}).map(r=>r.id),[1,2,3,4,5]);
+ assert.deepEqual(M.filter(rows,{year:'school:2026',month:'8'}).map(r=>r.id),[3]);
+ assert.deepEqual(M.filter(rows,{year:'school:2026',fromDate:'2027-01-01',toDate:'2027-08-31'}).map(r=>r.id),[3]);
+});
+test('année scolaire : le démarchage utilise sa date de contact et les choix reflètent les données',()=>{
+ const rows=[{Type_d_activite:'Démarchage',Date_contact:'2026-08-31',Date_prevue:'2026-09-15'},{Type_d_activite:'Formation PDFC/PrAF',Date_prevue:'2026-09-01'}];
+ assert.equal(M.schoolYear(rows[0]),2025);assert.equal(M.schoolYear(rows[1]),2026);
+ assert.deepEqual(M.yearChoices(rows),{civil:[2026],school:[2025,2026]});
+ assert.equal(M.yearLabel('school:2026'),'Année scolaire 2026–2027');
+});
+test('calendrier scolaire : douze mois distincts de septembre à août et repères civils inchangés',()=>{
+ const months=M.calendarMonths('school:2026');
+ assert.equal(months.length,12);assert.deepEqual(months[0],{year:2026,month:8});
+ assert.deepEqual(months[3],{year:2026,month:11});assert.deepEqual(months[4],{year:2027,month:0});
+ assert.deepEqual(months[11],{year:2027,month:7});
+ assert.deepEqual(M.calendarMonths('2026'),Array.from({length:12},(_,month)=>({year:2026,month})));
+});
 test('une absence est distincte d’un zéro et les annulées sont exclues des heures prévues',()=>{
   const s=M.summary([
     {Etat_de_l_action:'Réalisé',Duree_reelle_h:0,Duree_prevue_h:2,Effectif_present:0},

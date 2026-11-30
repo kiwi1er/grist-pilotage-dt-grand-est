@@ -11,6 +11,18 @@
   }
   const activityDate=a=>date(a.Type_d_activite==='Démarchage'?a.Date_contact:a.Date_prevue);
   const year=a=>activityDate(a)?.getUTCFullYear()??null;
+  const schoolYear=a=>{const d=activityDate(a);return d?d.getUTCFullYear()-(d.getUTCMonth()<8?1:0):null;};
+  const schoolStart=value=>/^school:\d{4}$/.test(String(value))?Number(String(value).slice(7)):null;
+  const yearLabel=value=>schoolStart(value)!==null?'Année scolaire '+schoolStart(value)+'–'+(schoolStart(value)+1):'Année civile '+value;
+  const matchesYear=(a,value)=>!value||(schoolStart(value)!==null?schoolYear(a)===schoolStart(value):String(year(a))===String(value));
+  function yearChoices(rows){
+    const distinct=fn=>[...new Set(rows.map(fn).filter(y=>y!==null))].sort((a,b)=>a-b);
+    return {civil:distinct(year),school:distinct(schoolYear)};
+  }
+  function calendarMonths(value){
+    const school=schoolStart(value),start=school!==null?school:Number(value),offset=school!==null?8:0;
+    return Array.from({length:12},(_,i)=>({year:start+Math.floor((i+offset)/12),month:(i+offset)%12}));
+  }
   const matches=(value,selected)=>!selected||String(selected).split("|").includes(String(value));
   function teamMembers(people,workshop){
     return people.filter(p=>matches(p.Rattachements,workshop)).map(p=>String(p.id));
@@ -29,7 +41,7 @@
     return [...edges.values()];
   }
   function filter(rows,f){
-    return rows.filter(a=>(!f.year||String(year(a))===String(f.year))
+    return rows.filter(a=>matchesYear(a,f.year)
       &&(f.scope==='team'?((f.teamIds||[]).some(id=>String(a.Referent_de_l_action)===String(id)||list(a.Intervenants).some(v=>String(v)===String(id)))):matches(a.Atelier_organisateur,f.workshop))
       &&matches(a.Type_d_activite,f.type)
       &&matches(a.Etat_de_l_action,f.status)
@@ -75,7 +87,7 @@
     };
     return '\uFEFF'+[columns.map(c=>cell(c.label)).join(';'),...rows.map(r=>columns.map(c=>cell(c.value(r))).join(';'))].join('\r\n');
   }
-  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,year,filter,summary,group,csv};
+  const model={cooperations,teamMembers,matches,list,number,sum,date,activityDate,year,schoolYear,schoolStart,yearLabel,matchesYear,yearChoices,calendarMonths,filter,summary,group,csv};
   if(typeof module!=='undefined'&&module.exports)module.exports=model;
   root.PilotageModel=model;
 })(typeof globalThis!=='undefined'?globalThis:this);

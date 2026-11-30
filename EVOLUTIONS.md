@@ -28,3 +28,12 @@ Le nombre d’activités ne mesure pas une charge réelle. Une thématique peu r
 Quatre parcours natifs reprennent les formulaires publiés ; aucune redirection n’est nécessaire. La fiche propose une édition selon le profil, avec une section de suivi. Validation des obligations, nombres, dates et références ; récapitulatif avant toute écriture ; détection des changements concurrents sur les champs envoyés ; aucune relance automatique d’une création après réponse réseau incertaine. Une protection signale la fermeture d’une saisie non enregistrée.
 
 Le profil et les règles de création ont été configurés dans Grist. La recette réelle se poursuit sur la v0.6. Les réglages détaillés sont dans INSTALLATION.md. Le commit v0.5 reste le point de retour.
+
+
+## v0.7 — note de réunion, point 2, premier ajustement
+
+Années scolaires du 1er septembre au 31 août ajoutées au choix d’année, en complément des années civiles. Les années proposées sont déduites des activités accessibles. Le calendrier suit la sélection : janvier-décembre en année civile, septembre-août en année scolaire, avec l’année sur chaque mois. Les clics sur les cellules conservent le périmètre scolaire. Les données sans date restent disponibles dans Toutes les années.
+
+Validation : 29 tests passent, dont les frontières août/septembre, la date de contact du démarchage, le croisement mois/période et le calendrier sur deux années. Vérification visuelle du calendrier, du clic mensuel, de la réinitialisation et du retour à l’année civile. Aucune modification de données, de formulaires ou de droits Grist pour cette évolution.
+
+Suite du point 2 à traiter progressivement, un ajustement à la fois : temporalité mensuelle et regroupements ; recherche textuelle des personnes ; visibilité des filtres actifs ; tris des tableaux ; retour après consultation ; recette CSV ; aperçu des activités au survol ; lecture de la mobilisation sur les deux mois à venir ; contrôle des indicateurs, annulations, alertes et explications. Chaque point doit commencer par une vérification de l’existant. La partie 1 du compte rendu est différée à la demande de l’utilisateur.

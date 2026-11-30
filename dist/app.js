@@ -64,6 +64,11 @@
     $(id).innerHTML='<option value="">'+placeholder+'</option>'+options.map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('');
     $(id).value=selected;
   }
+  function yearOptions(selected,placeholder){
+    const choices=M.yearChoices(tables.ACTIVITES||[]);
+    const groups=[['Années civiles',choices.civil.map(y=>({value:String(y),label:String(y)}))],['Années scolaires · septembre à août',choices.school.map(y=>({value:'school:'+y,label:y+'–'+(y+1)}))]];
+    return (placeholder?'<option value="">'+esc(placeholder)+'</option>':'')+groups.map(([label,items])=>'<optgroup label="'+esc(label)+'">'+items.map(o=>'<option value="'+o.value+'" '+(o.value===String(selected)?'selected':'')+'>'+esc(o.label)+'</option>').join('')+'</optgroup>').join('');
+  }
   function populateFilters(){
     const single=!!state.workshop&&!state.workshop.includes('|');
     if(!single)state.scope='';
@@ -72,7 +77,7 @@
     const years=[...new Set((tables.ACTIVITES||[]).map(M.year).filter(Boolean))].sort();
     const now=new Date().getFullYear();
     if(!years.includes(Number(state.planningYear)))state.planningYear=String(years.includes(now)?now:years.at(-1)||now);
-    setOptions('filter-year',years.map(y=>({value:y,label:y+' · année civile'})),state.year,'Toutes les années');
+    $('filter-year').innerHTML=yearOptions(state.year,'Toutes les années');
     setOptions('filter-workshop',(tables.ATELIERS||[]).map(a=>({value:a.id,label:a.Libelle||a.Code})),state.workshop,'Tous les ateliers');
     setOptions('filter-person',(tables.COLLABORATEURS||[]).filter(p=>state.scope!=='team'||M.teamMembers([p],state.workshop).length).map(p=>({value:p.id,label:name('COLLABORATEURS',p.id)})),state.person,'Toutes les personnes');
     setOptions('filter-type',types.map(t=>({value:t,label:t})),state.type,'Tous les types');
@@ -121,7 +126,7 @@
   }
   function selectionDescription(){
     const period=lookups.PERIODES?.get(Number(state.period));
-    const parts=[state.year?'Année '+state.year:'Toutes les années'];
+    const parts=[state.year?M.yearLabel(state.year):'Toutes les années'];
     if(state.month)parts.push(months[Number(state.month)-1]);
     if(period)parts.push(period.Code+' : '+date(period.Date_debut)+' au '+date(period.Date_fin));
     parts.push(state.workshop?state.workshop.split('|').map(workshopShort).join(', '):'Tous les ateliers');
@@ -155,17 +160,17 @@
     const s=M.summary(data);
     const scope=esc(selectionDescription());
     const singleType=state.type&&!state.type.includes('|');
-    const planningYear=Number(state.year||state.planningYear);
-    const planningRows=data.filter(a=>M.year(a)===planningYear);
+    const planningYear=state.year||state.planningYear;
+    const calendar=M.calendarMonths(planningYear),school=M.schoolStart(planningYear)!==null;
+    const planningRows=data.filter(a=>M.matchesYear(a,planningYear));
     const workshops=(tables.ATELIERS||[]).filter(w=>state.scope==='team'?data.some(a=>a.Atelier_organisateur===w.id):M.matches(w.id,state.workshop));
-    const cells=workshops.map(w=>({w,months:months.map((_,i)=>{const rs=planningRows.filter(a=>a.Atelier_organisateur===w.id&&M.activityDate(a)?.getUTCMonth()===i);return {rows:rs,value:state.metric==='hours'?M.summary(rs).plannedHours:rs.length}})}));
+    const cells=workshops.map(w=>({w,months:calendar.map(m=>{const rs=planningRows.filter(a=>{const d=M.activityDate(a);return a.Atelier_organisateur===w.id&&d?.getUTCMonth()===m.month&&d?.getUTCFullYear()===m.year;});return {rows:rs,value:state.metric==='hours'?M.summary(rs).plannedHours:rs.length}})}));
     const actualMax=Math.max(0,...cells.flatMap(c=>c.months.map(m=>m.value)));
     const max=Math.max(1,actualMax);
     const period=lookups.PERIODES?.get(Number(state.period));
-    const inScope=i=>(!state.month||Number(state.month)===i+1)&&(!period||(Date.UTC(planningYear,i+1,0)/1000>=period.Date_debut&&Date.UTC(planningYear,i,1)/1000<=period.Date_fin));
-    const planning='<div class="table-wrap"><table class="planning"><thead><tr><th>Atelier organisateur</th>'+months.map(m=>'<th>'+m+'</th>').join('')+'</tr></thead><tbody>'+cells.map(c=>'<tr><td><strong>'+esc(c.w.Code)+'</strong><span class="sub">'+esc(c.w.Libelle)+'</span></td>'+c.months.map((m,i)=>!inScope(i)?'<td><span class="outside-selection" title="Mois hors des filtres de date">—</span></td>':'<td><button class="heat" data-month="'+(i+1)+'" data-planning-workshop="'+c.w.id+'" data-planning-year="'+planningYear+'" style="background:rgba(24,125,115,'+(m.value?(.08+m.value/max*.55):.025)+');color:'+(m.value/max>.7?'white':'#17323a')+'" aria-label="'+esc(c.w.Code)+' · '+months[i]+' '+planningYear+' : '+fmt(m.value,1)+(state.metric==='hours'?' heures d’activité':' activités')+'">'+(m.value?fmt(m.value,1):'·')+'<small>'+(m.value?(state.metric==='hours'?'h d’activité':'activité(s)'):'')+'</small></button></td>').join('')+'</tr>').join('')+'</tbody></table></div>';
-    const yearOptions=[...new Set((tables.ACTIVITES||[]).map(M.year).filter(Boolean))].sort();
-    const controls='<div class="inline-controls">'+('<select id="planning-year" aria-label="Année du calendrier">'+yearOptions.map(y=>'<option '+(y===planningYear?'selected':'')+'>'+y+'</option>').join('')+'</select>')+'<select id="planning-metric" aria-label="Indicateur du calendrier"><option value="hours" '+(state.metric==='hours'?'selected':'')+'>Durée des activités</option><option value="count" '+(state.metric==='count'?'selected':'')+'>Nombre d’activités</option></select></div>';
+    const inScope=i=>{const m=calendar[i];return (!state.month||Number(state.month)===m.month+1)&&(!period||(Date.UTC(m.year,m.month+1,0)/1000>=period.Date_debut&&Date.UTC(m.year,m.month,1)/1000<=period.Date_fin));};
+    const planning='<div class="table-wrap"><table class="planning"><thead><tr><th>Atelier organisateur</th>'+calendar.map(m=>'<th>'+months[m.month]+(school?'<br><small>'+m.year+'</small>':'')+'</th>').join('')+'</tr></thead><tbody>'+cells.map(c=>'<tr><td><strong>'+esc(c.w.Code)+'</strong><span class="sub">'+esc(c.w.Libelle)+'</span></td>'+c.months.map((m,i)=>!inScope(i)?'<td><span class="outside-selection" title="Mois hors des filtres de date">—</span></td>':'<td><button class="heat" data-month="'+(calendar[i].month+1)+'" data-planning-workshop="'+c.w.id+'" data-planning-year="'+planningYear+'" style="background:rgba(24,125,115,'+(m.value?(.08+m.value/max*.55):.025)+');color:'+(m.value/max>.7?'white':'#17323a')+'" aria-label="'+esc(c.w.Code)+' · '+months[calendar[i].month]+' '+calendar[i].year+' : '+fmt(m.value,1)+(state.metric==='hours'?' heures d’activité':' activités')+'">'+(m.value?fmt(m.value,1):'·')+'<small>'+(m.value?(state.metric==='hours'?'h d’activité':'activité(s)'):'')+'</small></button></td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    const controls='<div class="inline-controls">'+('<select id="planning-year" aria-label="Année du calendrier">'+yearOptions(planningYear)+'</select>')+'<select id="planning-metric" aria-label="Indicateur du calendrier"><option value="hours" '+(state.metric==='hours'?'selected':'')+'>Durée des activités</option><option value="count" '+(state.metric==='count'?'selected':'')+'>Nombre d’activités</option></select></div>';
     const staffCounts=new Map();
     data.forEach(a=>{const ids=new Set([...M.list(a.Intervenants),...(a.Referent_de_l_action?[a.Referent_de_l_action]:[])]);ids.forEach(id=>{if(!staffCounts.has(id))staffCounts.set(id,[]);staffCounts.get(id).push(a)})});
     const staff=[...staffCounts].map(([id,rs])=>({id,rs})).sort((a,b)=>b.rs.length-a.rs.length);
@@ -189,7 +194,7 @@
     const volumePanel=singleWorkshop?panel('La répartition des activités de cet atelier','Heures prévues par type · hors annulées',basicBars(types.map(label=>({label,value:M.summary(data.filter(a=>a.Type_d_activite===label)).plannedHours})))):panel('Volumes d’activité par atelier','Heures prévues · atelier organisateur',legend()+workshopBars(data,'hours'));
     return '<div class="selection-context"><strong>Sélection affichée</strong><span>'+scope+'</span></div><div class="kpis">'+kpi('Activités sélectionnées',s.total,'','Activités de la sélection ci-dessus',true)+kpi(teamMode?'Durée des activités concernées':'Heures prévues des activités',fmt(s.plannedHours,1),'h',(teamMode?'Durée complète des activités, sans attribution par personne':'Activités organisées par les ateliers sélectionnés')+' · hors annulées · '+s.missingPlannedDuration+' durée(s) absente(s)')+kpi('Durée moyenne réalisée',singleType?fmt(s.averageDuration,1):'—',singleType?'h':'',singleType?esc(state.type)+' · '+s.durationCount+'/'+s.done+' durées renseignées':'Sélectionner un seul type pour lire une moyenne pertinente')+kpi(teamMode?'Membres de l’équipe mobilisés':'Personnes mobilisées',teamMode?teamStaff.length:staff.length,'',teamMode?otherStaff.length+' autre(s) personne(s) associée(s), présentée(s) séparément':'Référents et intervenants, tous rattachements confondus')+'</div>'+
       (teamMode?'<div class="callout"><strong>Activités impliquant l’équipe de '+esc(workshopShort(state.workshop))+'.</strong> Elles peuvent être organisées par d’autres ateliers. Les heures additionnent la durée complète de chaque activité une seule fois ; elles ne mesurent pas le temps de travail de l’équipe.</div>':'')+'<div class="callout warn"><strong>Durées d’activité renseignées.</strong> Les temps de préparation et de coordination par personne ainsi que la capacité disponible ne sont pas renseignés dans la structure actuelle. Le calendrier place chaque activité au mois de sa première date.</div>'+
-      '<section class="panel"><div class="panel-head"><div><h2>La programmation au fil des mois</h2><p>Calendrier '+planningYear+(state.year?' · même année que le filtre global':' · les indicateurs ci-dessus couvrent toutes les années')+' · cliquer sur une case pour ouvrir les activités</p></div>'+controls+'</div>'+planning+'<div class="panel-foot"><div class="heat-legend"><span>Faible volume</span><i></i><span>Volume élevé</span></div>Teinte relative au maximum affiché ('+fmt(actualMax,1)+(state.metric==='hours'?' h':' activités')+'), sans seuil de surcharge. Un tiret indique un mois hors sélection. '+s.undated+' activité(s) sans date dans la sélection globale. Les heures des activités annulées sont exclues.</div></section>'+
+      '<section class="panel"><div class="panel-head"><div><h2>La programmation au fil des mois</h2><p>'+esc(M.yearLabel(planningYear))+(state.year?' · même période que le filtre global':' · les indicateurs ci-dessus couvrent toutes les années')+' · cliquer sur une case pour ouvrir les activités</p></div>'+controls+'</div>'+planning+'<div class="panel-foot"><div class="heat-legend"><span>Faible volume</span><i></i><span>Volume élevé</span></div>Teinte relative au maximum affiché ('+fmt(actualMax,1)+(state.metric==='hours'?' h':' activités')+'), sans seuil de surcharge. Un tiret indique un mois hors sélection. '+s.undated+' activité(s) sans date dans la sélection globale. Les heures des activités annulées sont exclues.</div></section>'+
       '<div class="grid-equal section-spacer workshop-panels">'+volumePanel+panel('Qui est mobilisé ? · '+staff.length+' personnes','Référents et intervenants des activités sélectionnées',staffBody,'','Tri par nombre d’activités décroissant. Ce nombre ne mesure pas le temps de travail individuel.')+'</div>'+cooperationPanel();
   }
   function partners(data){
@@ -339,7 +344,7 @@
     $('source-notice').hidden=embedded;
     $('source-notice').textContent=source==='local'&&simulation?'SIMULATION — Jeu fictif enrichi pour tester les vues. Aucune modification de Grist.':source==='local'?'APERÇU LOCAL — Données de votre document au '+new Date(snapshotAt).toLocaleString('fr-FR')+'. Aucune modification possible.':'DÉMONSTRATION — Données entièrement synthétiques. Pour lire votre document, ouvrir cette URL dans un widget personnalisé Grist.';
     $('source-notice').classList.remove('error');
-    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.6.1';
+    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.7';
     writeRoute();
     bindContent();
   }
@@ -416,14 +421,14 @@
   }
   function showDefinitions(){
     openDrawer('<div class="eyebrow">COMPRENDRE LES DONNÉES</div><h2>Des indicateurs lisibles et explicites.</h2>'+
-      '<div class="drawer-definition"><strong>Périmètre</strong><p>Les activités enregistrées dans ce dispositif, sur la période sélectionnée. Ce tableau de bord ne constitue pas le bilan exhaustif historique de la DT. Le filtre année utilise la date de contact pour un démarchage et la date prévue pour les autres activités. Une activité sans date est visible seulement dans « Toutes les années ».</p></div>'+
+      '<div class="drawer-definition"><strong>Périmètre</strong><p>Les activités enregistrées dans ce dispositif, sur la période sélectionnée. Ce tableau de bord ne constitue pas le bilan exhaustif historique de la DT. Le filtre année propose les années civiles et scolaires (du 1er septembre au 31 août). Il utilise la date de contact pour un démarchage et la date prévue pour les autres activités. Une activité sans date est visible seulement dans « Toutes les années ».</p></div>'+
       '<div class="drawer-definition"><strong>Attribution aux ateliers</strong><p>Les volumes sont affectés à l’atelier organisateur, une seule fois par activité. Les ateliers associés figurent dans la fiche mais ne reçoivent pas automatiquement une part des heures. Les filtres d’atelier sont des filtres de consultation : ils ne remplacent pas les droits d’accès Grist.</p></div>'+
       '<div class="drawer-definition"><strong>Heures prévues / heures réalisées</strong><p>Les heures prévues additionnent les durées renseignées, hors activités annulées. Elles comprennent le prévisionnel des activités déjà réalisées. Les heures réalisées concernent seulement les activités à l’état « Réalisé ». Ces durées ne sont ni des heures-agent, ni une mesure de capacité disponible.</p></div>'+
       '<div class="drawer-definition"><strong>Durée moyenne</strong><p>Calcul sur les activités réalisées dont la durée réelle est renseignée. Une valeur manquante est exclue ; un zéro explicite est conservé. Pour interpréter une moyenne, filtrer sur un même type et, à terme, un même format.</p></div>'+
       '<div class="drawer-definition"><strong>Participations</strong><p>Somme des effectifs présents renseignés sur les activités réalisées. Une même personne peut participer à plusieurs activités : il ne s’agit pas d’un nombre de personnes uniques.</p></div>'+
       '<div class="drawer-definition"><strong>Personnes mobilisées</strong><p>Référents et intervenants distincts. Une personne présente dans les deux rôles sur une activité n’est comptée qu’une fois. Le nombre d’activités associées ne mesure pas son temps de travail.</p></div>'+
       '<div class="drawer-definition"><strong>Partenaires et catégories</strong><p>Le référentiel PARTENAIRES constitue la source. Organisme et financeur ne sont pas assimilés aux partenaires. Une activité peut être représentée dans plusieurs catégories : leurs totaux ne s’additionnent pas. Un partenaire sans catégorie figure dans « À catégoriser ».</p></div>'+
-      '<div class="drawer-definition"><strong>Programmation mensuelle</strong><p>Les activités sont regroupées à leur première date prévue ou à la date de contact pour un démarchage. Une activité répartie sur plusieurs dates n’est pas ventilée automatiquement. Le calendrier est annuel même lorsque le filtre global couvre toutes les années.</p></div>'+
+      '<div class="drawer-definition"><strong>Programmation mensuelle</strong><p>Les activités sont regroupées à leur première date prévue ou à la date de contact pour un démarchage. Une activité répartie sur plusieurs dates n’est pas ventilée automatiquement. Le calendrier suit l’année civile ou scolaire choisie ; une année scolaire va du 1er septembre au 31 août. Sans filtre global d’année, le calendrier affiche une année civile de référence.</p></div>'+
       '<div class="drawer-definition"><strong>Noticia et droits</strong><p>Aucun import Noticia n’est nécessaire. Seuls les identifiants facultatifs sont affichés pour les formations PDFC-PrAF. Les vues suivent les permissions Grist. La saisie et la modification des activités suivent vos droits Grist, après vérification et confirmation. La gestion des accès est réservée à l’administration.</p></div>','Définitions des indicateurs');
   }
   function toast(message){$('toast').textContent=message;$('toast').hidden=false;setTimeout(()=>$('toast').hidden=true,4500)}
