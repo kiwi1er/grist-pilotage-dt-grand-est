@@ -42,8 +42,9 @@
   }
   const name=(table,id,fallback='Non renseigné')=>{
     const r=lookups[table]?.get(Number(id));
-    return r?(r.Libelle||r.Nom_partenaire||r.Etiquette||[r.Prenom,r.Nom].filter(Boolean).join(' ')||r.Code||fallback):fallback;
+    return r?(r.Site||r.Affichage||r.Libelle||r.Nom_partenaire||r.Etiquette||[r.Prenom,r.Nom].filter(Boolean).join(' ')||r.Code||fallback):fallback;
   };
+  const activityEditor=window.PilotageActivityUI.create({tables:()=>tables,admin:people=>people?A.canManage(people,live&&source==='grist'):canManage(),live:()=>live&&source==='grist',esc,name,open:openDrawer,close:closeDrawer,refresh:refreshLive,toast,show:openActivity,columnar:columnarRows});
   const workshopName=id=>name('ATELIERS',id);
   const workshopShort=id=>lookups.ATELIERS?.get(Number(id))?.Code||'Sans atelier';
   const rows=()=>{const period=lookups.PERIODES?.get(Number(state.period));return M.filter(tables.ACTIVITES||[],{...state,teamIds:M.teamMembers(tables.COLLABORATEURS||[],state.workshop),fromDate:period?.Date_debut,toDate:period?.Date_fin})};
@@ -267,7 +268,7 @@
     const perPage=15,pages=Math.max(1,Math.ceil(filtered.length/perPage));state.page=Math.min(state.page,pages);
     const page=filtered.slice((state.page-1)*perPage,state.page*perPage);
     const context=state.month||state.theme||state.alerts?'<div class="callout">Exploration ciblée : '+(state.month?'mois de '+months[Number(state.month)-1]+' · ':'')+(state.theme?'thématique « '+esc(name('THEMATIQUES',Number(state.theme)))+' »':'')+(state.alerts?'dossiers à relancer':'')+' <button class="text-button" id="clear-drill">Effacer ce ciblage</button></div>':'';
-    return context+'<section class="panel"><div class="panel-head"><div><h2>Le répertoire des activités</h2><p>'+filtered.length+' résultat(s) · consultation uniquement dans cette première version</p></div></div><div class="table-toolbar"><input class="search" id="activity-search" type="search" placeholder="Rechercher un titre, un référent, un organisme…" aria-label="Rechercher une activité" value="'+esc(state.search)+'"><select id="activity-sort" aria-label="Trier les activités"><option value="date" '+(state.sort==='date'?'selected':'')+'>Par date</option><option value="title" '+(state.sort==='title'?'selected':'')+'>Par intitulé</option><option value="workshop" '+(state.sort==='workshop'?'selected':'')+'>Par atelier</option></select></div>'+
+    return context+'<section class="panel"><div class="panel-head"><div><h2>Le répertoire des activités</h2><p>'+filtered.length+' résultat(s) · ouvrir une fiche pour consulter ou modifier selon vos droits</p></div></div><div class="table-toolbar"><input class="search" id="activity-search" type="search" placeholder="Rechercher un titre, un référent, un organisme…" aria-label="Rechercher une activité" value="'+esc(state.search)+'"><select id="activity-sort" aria-label="Trier les activités"><option value="date" '+(state.sort==='date'?'selected':'')+'>Par date</option><option value="title" '+(state.sort==='title'?'selected':'')+'>Par intitulé</option><option value="workshop" '+(state.sort==='workshop'?'selected':'')+'>Par atelier</option></select></div>'+
       (page.length?'<div class="table-wrap"><table><thead><tr><th>Activité / type</th><th>Atelier</th><th>Référent</th><th>Date</th><th>État</th><th class="num">Prévu</th><th></th></tr></thead><tbody>'+page.map(a=>'<tr><td><button class="activity-title" data-activity="'+a.id+'">'+esc(a.Titre_de_l_action||'Sans intitulé')+'</button><span class="sub">'+esc(a.Identifiant_activite)+' · '+esc(a.Type_d_activite||'Sans type')+'</span></td><td>'+esc(workshopShort(a.Atelier_organisateur))+'</td><td>'+esc(name('COLLABORATEURS',a.Referent_de_l_action))+'</td><td style="white-space:nowrap">'+esc(date((a.Type_d_activite==='Démarchage'?a.Date_contact:a.Date_prevue)))+'</td><td>'+badge(a.Etat_de_l_action)+'</td><td class="num">'+(M.number(a.Duree_prevue_h)==null?'—':fmt(a.Duree_prevue_h,1)+' h')+'</td><td><button class="text-button" data-activity="'+a.id+'" aria-label="Ouvrir '+esc(a.Titre_de_l_action)+'">↗</button></td></tr>').join('')+'</tbody></table></div>':empty('Aucune activité ne correspond','Modifier les filtres ou la recherche pour élargir la sélection.'))+
       '<div class="pagination"><span>'+(filtered.length?((state.page-1)*perPage+1)+'–'+Math.min(state.page*perPage,filtered.length):0)+' sur '+filtered.length+'</span><div>Page '+state.page+' / '+pages+'<button id="prev-page" '+(state.page===1?'disabled':'')+'>Précédente</button><button id="next-page" '+(state.page===pages?'disabled':'')+'>Suivante</button></div></div></section>';
   }
@@ -323,6 +324,7 @@
     const def=definitions[state.view];
     $('filters').hidden=state.view==='access';
     $('export').hidden=state.view==='access';
+    $('new-activity').hidden=!activityEditor.ready();
     $('navigation').innerHTML=Object.entries(definitions).filter(([key])=>key!=='access'||canManage()).map(([key,d])=>'<a href="#view='+key+'" class="nav-link '+(key===state.view?'active':'')+'" data-nav="'+key+'" '+(key===state.view?'aria-current="page"':'')+' title="'+d.label+'">'+icon(d.icon)+'<span class="nav-text">'+d.label+'</span></a>').join('');
     $('breadcrumb').textContent=def.label;$('page-title').textContent=def.title;$('page-description').textContent=def.description;$('page-description').hidden=!def.description;
     $('eyebrow').textContent=state.workshop?(state.workshop.includes('|')?state.workshop.split('|').length+' ateliers sélectionnés':workshopName(Number(state.workshop)))+' · VUE FILTRÉE':'DIRECTION TERRITORIALE · GRAND EST';
@@ -337,7 +339,7 @@
     $('source-notice').hidden=embedded;
     $('source-notice').textContent=source==='local'&&simulation?'SIMULATION — Jeu fictif enrichi pour tester les vues. Aucune modification de Grist.':source==='local'?'APERÇU LOCAL — Données de votre document au '+new Date(snapshotAt).toLocaleString('fr-FR')+'. Aucune modification possible.':'DÉMONSTRATION — Données entièrement synthétiques. Pour lire votre document, ouvrir cette URL dans un widget personnalisé Grist.';
     $('source-notice').classList.remove('error');
-    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.5';
+    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.6';
     writeRoute();
     bindContent();
   }
@@ -385,7 +387,7 @@
     document.body.style.overflow='hidden';$('drawer').focus();
     $('drawer').querySelector('.drawer-close').addEventListener('click',closeDrawer);
   }
-  function closeDrawer(){$('drawer').hidden=true;$('drawer-backdrop').hidden=true;document.body.style.overflow='';if(lastFocus?.isConnected)lastFocus.focus()}
+  function closeDrawer(){if(!activityEditor.mayClose())return;$('drawer').hidden=true;$('drawer-backdrop').hidden=true;document.body.style.overflow='';if(lastFocus?.isConnected)lastFocus.focus()}
   function explainIndicator(key){
     const s=M.summary(rows());
     const texts={
@@ -408,8 +410,9 @@
       '<h3>Prévision et réalisation</h3><div class="detail-grid">'+field('Durée prévue',hours(a.Duree_prevue_h))+field('Durée réalisée',hours(a.Duree_reelle_h))+field('Participations',a.Effectif_present==null?null:fmt(a.Effectif_present))+field('Statut du parcours',a.Statut_parcours)+'</div>'+
       '<h3>Relations et suivi</h3><div class="detail-grid">'+field('Partenaires associés',partners)+field('Commanditaire',a.Organisme)+field('Date de relance',a.Date_relance?date(a.Date_relance):null)+field('Échéance COQ',a.Date_echeance_COQ?date(a.Date_echeance_COQ):null)+'</div>'+
       (eligible?'<h3>Repères Noticia</h3><div class="detail-grid">'+field('ID notice Noticia',a.ID_offre)+field('ID session Noticia',a.ID_session)+'</div><p>Consulter les informations détaillées directement dans Noticia. Ces identifiants sont facultatifs et ne nécessitent aucun import.</p>':'')+
-      '<div class="callout">Cette première version permet la consultation. La modification et les espaces protégés par rôle feront l’objet d’une prochaine étape.</div>';
+      (activityEditor.canEdit(a)?'<div class="callout"><button class="primary" id="edit-activity">Modifier cette activité</button><p>Les champs protégés suivent vos droits Grist.</p></div>':'<div class="callout">Fiche en consultation selon vos droits d’accès.</div>');
     openDrawer(detail,'Fiche activité '+a.Identifiant_activite);
+    $('edit-activity')?.addEventListener('click',()=>activityEditor.edit(a));
   }
   function showDefinitions(){
     openDrawer('<div class="eyebrow">COMPRENDRE LES DONNÉES</div><h2>Des indicateurs lisibles et explicites.</h2>'+
@@ -421,7 +424,7 @@
       '<div class="drawer-definition"><strong>Personnes mobilisées</strong><p>Référents et intervenants distincts. Une personne présente dans les deux rôles sur une activité n’est comptée qu’une fois. Le nombre d’activités associées ne mesure pas son temps de travail.</p></div>'+
       '<div class="drawer-definition"><strong>Partenaires et catégories</strong><p>Le référentiel PARTENAIRES constitue la source. Organisme et financeur ne sont pas assimilés aux partenaires. Une activité peut être représentée dans plusieurs catégories : leurs totaux ne s’additionnent pas. Un partenaire sans catégorie figure dans « À catégoriser ».</p></div>'+
       '<div class="drawer-definition"><strong>Programmation mensuelle</strong><p>Les activités sont regroupées à leur première date prévue ou à la date de contact pour un démarchage. Une activité répartie sur plusieurs dates n’est pas ventilée automatiquement. Le calendrier est annuel même lorsque le filtre global couvre toutes les années.</p></div>'+
-      '<div class="drawer-definition"><strong>Noticia et droits</strong><p>Aucun import Noticia n’est nécessaire. Seuls les identifiants facultatifs sont affichés pour les formations PDFC-PrAF. Les vues suivent les permissions Grist. Seule la page de gestion des accès permet des modifications, après confirmation et selon les droits de l’utilisateur.</p></div>','Définitions des indicateurs');
+      '<div class="drawer-definition"><strong>Noticia et droits</strong><p>Aucun import Noticia n’est nécessaire. Seuls les identifiants facultatifs sont affichés pour les formations PDFC-PrAF. Les vues suivent les permissions Grist. La saisie et la modification des activités suivent vos droits Grist, après vérification et confirmation. La gestion des accès est réservée à l’administration.</p></div>','Définitions des indicateurs');
   }
   function toast(message){$('toast').textContent=message;$('toast').hidden=false;setTimeout(()=>$('toast').hidden=true,4500)}
   function exportCsv(){
@@ -440,10 +443,10 @@
     const a=document.createElement('a');a.href=url;a.download='pilotage-grand-est-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(selected.length+' activité(s) exportée(s).');
   }
   function columnarRows(table){return (table.id||[]).map((id,i)=>Object.fromEntries(Object.entries(table).map(([key,values])=>[key,values[i]])))}
-  const tableNames=['ACTIVITES','ATELIERS','COLLABORATEURS','THEMATIQUES','SOUS_THEMATIQUES','PARTENAIRES','PERIODES'];
+  const tableNames=['ACTIVITES','ATELIERS','COLLABORATEURS','THEMATIQUES','SOUS_THEMATIQUES','PARTENAIRES','PERIODES','SITES','DISPOSITIFS'];
   let refreshing=false;
   async function refreshLive(){
-    if(!live||refreshing)return;
+    if(!live||refreshing||activityEditor.busy())return;
     refreshing=true;
     $('connection').textContent='Actualisation…';
     try{
@@ -484,11 +487,13 @@
     $('reset').addEventListener('click',()=>{['year','workshop','scope','person','type','status','theme','month','period','alerts','search'].forEach(k=>state[k]='');state.page=1;populateFilters();render()});
     $('navigation').addEventListener('click',e=>{const link=e.target.closest('[data-nav]');if(!link)return;e.preventDefault();state.view=link.dataset.nav;state.theme='';state.alerts='';state.search='';state.page=1;render();window.scrollTo(0,0)});
     document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#view="]');if(a&&!a.dataset.nav){e.preventDefault();state.view=new URLSearchParams(a.hash.slice(1)).get('view');state.theme='';state.page=1;render()}});
+    $('new-activity').addEventListener('click',()=>activityEditor.choose());
+    window.addEventListener('beforeunload',e=>{if(activityEditor.hasChanges()||activityEditor.busy()){e.preventDefault();e.returnValue='';}});
     $('methodology').addEventListener('click',showDefinitions);$('definitions').addEventListener('click',showDefinitions);$('drawer-backdrop').addEventListener('click',closeDrawer);
     document.addEventListener('keydown',e=>{
       if($('drawer').hidden)return;
       if(e.key==='Escape')closeDrawer();
-      if(e.key==='Tab'){const focusable=[...$('drawer').querySelectorAll('button,a[href],input,select,[tabindex="0"]')];if(!focusable.length){e.preventDefault();return}const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===$('drawer'))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
+      if(e.key==='Tab'){const focusable=[...$('drawer').querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter(n=>n.getClientRects().length);if(!focusable.length){e.preventDefault();return}const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===$('drawer'))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
     });
     $('export').addEventListener('click',exportCsv);
     $('refresh').addEventListener('click',()=>live?refreshLive():loadPreview());
@@ -506,7 +511,7 @@
       let timer;
       window.grist.onRecords(()=>{clearTimeout(timer);timer=setTimeout(refreshLive,150)});
       refreshLive();
-      const safeRefresh=()=>{if(!document.hidden&&$('drawer').hidden&&!document.querySelector('#filters details[open]')&&!accessSaving)refreshLive()};
+      const safeRefresh=()=>{if(!document.hidden&&$('drawer').hidden&&!document.querySelector('#filters details[open]')&&!accessSaving&&!activityEditor.busy())refreshLive()};
       window.addEventListener('focus',safeRefresh);
       document.addEventListener('visibilitychange',safeRefresh);
       setInterval(safeRefresh,30000);

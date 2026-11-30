@@ -1,13 +1,15 @@
 # Pilotage DT Grand Est — widget Grist
 
-Première version de consultation pour la programmation des activités de Réseau Canopé Grand Est. Code statique, hébergeable sur GitHub Pages, sans compilation ni serveur applicatif.
+Widget de programmation des activités de Réseau Canopé Grand Est. Code statique sur GitHub Pages, sans compilation ni serveur applicatif. Version v0.6 : création des quatre types d’activité et modification des fiches. Profil connecté et règles de création configurés dans Grist ; recette en situation réelle à poursuivre après publication.
 
 ## Fonctions
 - Vue d’ensemble : volumes, états, thématiques, informations manquantes et relances.
 - Ateliers et programmation : calendrier annuel, durées prévues, personnes mobilisées.
 - Partenariats : organismes distincts, catégories et comparaison par atelier.
 - Thématiques et publics : matrice croisée et répartitions.
-- Activités : recherche, tri, pagination et fiches détaillées.
+- Activités : recherche, tri, pagination, déclaration et modification des fiches selon les droits Grist.
+- Déclaration : mêmes questions et obligations que les quatre formulaires publiés, relevés le 30 novembre 2026.
+- Suivi : état, durée réalisée, effectif, relance et pièces associées.
 - Filtres partagés : année civile, atelier organisateur, type et état.
 - Export CSV de la sélection avec neutralisation des formules de tableur.
 - Navigation au clavier et mise en page adaptée aux écrans étroits.
@@ -15,9 +17,9 @@ Première version de consultation pour la programmation des activités de Résea
 ## Données et sécurité
 Les fichiers publiables dans dist/ ne contiennent aucune donnée du document Grist, aucune clé et aucun identifiant de connexion. L’ouverture hors de Grist affiche des données entièrement synthétiques clairement signalées. Dans Grist, le widget lit le document autorisé, ne transmet pas les données à GitHub et ne les conserve pas dans le navigateur.
 
-La v0.1 appelle uniquement fetchTable : aucune création, modification, suppression ou migration. Grist exige cependant « Accès complet au document » pour la lecture de plusieurs tables ; cette permission permet techniquement l’écriture même si ce code ne l’utilise pas.
+La v0.5 utilise fetchTable et applyUserActions pour gérer les accès. La v0.6 ajoute AddRecord et UpdateRecord sur ACTIVITES, après récapitulatif et confirmation. Aucune commande de suppression d’activité n’est proposée. Les autorisations sont vérifiées par Grist à chaque écriture ; les contrôles du navigateur améliorent le parcours mais ne constituent pas une barrière de sécurité.
 
-Les permissions Grist restent la protection des données. Un filtre d’atelier ne constitue pas une restriction d’accès. Cette v0.1 est destinée à la direction et à la validation du prototype. Les espaces atelier/formateur et leurs droits restent à construire.
+Les permissions Grist restent la protection des données. Un filtre d’atelier ne constitue pas une restriction d’accès. Pour la v0.6, configurer la protection de Profil_widget et les règles de création avant de publier ; voir INSTALLATION.md.
 
 Les polices sont chargées depuis Google Fonts, avec repli système. L’API officielle des widgets est chargée depuis docs.getgrist.com seulement en mode intégré.
 

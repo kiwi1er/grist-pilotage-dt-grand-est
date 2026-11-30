@@ -1,7 +1,7 @@
 # Publication GitHub Pages et intégration dans Grist
 
 ## Publication
-Publier uniquement le contenu de dist/ à la racine du dépôt dédié, ou dans un dossier réservé du dépôt choisi : index.html, styles.css, model.js, access.js, app.js et .nojekyll.
+Publier uniquement le contenu de dist/ dans le dossier dist/ du dépôt dédié : index.html, styles.css, model.js, access.js, forms-config.js, activity-editor.js, activity-ui.js, app.js, assets/ et .nojekyll. Le fichier de redirection existant à la racine doit être conservé.
 
 Ne pas publier preview/ ni un export Grist. Aucune clé API à fournir.
 
@@ -47,3 +47,66 @@ Protéger COLLABORATEURS.Role_acces par une règle de colonne : OWNER lecture au
 La page de gestion fonctionne uniquement dans Grist et reste absente des démonstrations publiques et de l’extrait local. Trois champs sont modifiables : Role_acces, Acces_actif, Ateliers_geres. Noms, emails, rattachements et Personnel_actif se gèrent dans COLLABORATEURS. Le rôle Direction territoriale reste en attente de définition.
 
 Le partage du document, les droits OWNER et les formulaires publiés ne sont pas administrés par cette page. La sécurité des données repose sur les ACL Grist ; le masquage des menus n’est qu’une adaptation de l’interface.
+
+## Préparation v0.6 — saisie et suivi des activités
+
+Statut au 30 novembre 2026 : code et simulation validés. Profil_widget calculé, sa confidentialité vérifiée en vue Personnel ; règles de création Personnel et Directeur ajoutées et enregistrées par le propriétaire. Publication v0.6 pour poursuivre la recette réelle. Le début des deux conditions de création reste à confirmer en situation réelle ; leur emplacement et les droits C seuls ont été vérifiés sur capture.
+
+### Formulaires repris
+
+Les quatre formulaires publiés ont été relevés le 30 novembre : Action interne (14 champs), Démarchage (18), Prestation (26), Formation PDFC/PrAF (30). Le type est fixé par le choix initial. Les autres questions, leur ordre et leurs obligations sont conservés dans forms-config.js. Le commanditaire est obligatoire pour Démarchage et Prestation. Les deux colonnes Date_contact et Date_prevue ont actuellement le même libellé publié ; elles restent distinctes, avec un repère complémentaire sur Date_contact. Toute évolution future des formulaires devra être répercutée dans ce fichier.
+
+La modification ajoute une section de suivi : durée réalisée, effectif, relance, groupes, intervenant extérieur, pièces et montants. Elle envoie uniquement les champs modifiés. Le type d’une fiche existante est conservé. Les champs d’affectation restent protégés pour le personnel. Une ancienne valeur facultative inchangée n’est pas effacée ni bloquée au seul motif qu’elle ne figure plus dans les choix actuels.
+
+### Profil connecté
+
+L’API des widgets utilisée ici ne fournit pas directement l’email courant. La proposition initiale ajoute dans COLLABORATEURS une colonne Text calculée Profil_widget, libellé « Profil widget », avec la formule vide `""`. Cette étape ne duplique encore aucune information de rôle. Configurer d’abord les règles de colonne ci-dessous, puis remplacer la formule vide par :
+
+```python
+import json
+return json.dumps({
+  "id": $id,
+  "role": $Role_acces,
+  "actif": bool($Acces_actif),
+  "present": bool($Personnel_actif),
+  "rattachement": $Rattachements.id,
+  "ateliers": [atelier.id for atelier in $Ateliers_geres]
+})
+```
+
+Cette colonne ne définit aucun nouveau rôle : elle reflète les réglages existants. Elle contient des informations de droits et doit avoir son propre groupe de règles de colonne dans COLLABORATEURS :
+
+1. `user.Access in [OWNER]` : R vert, U neutre.
+2. `user.Profil.Personnel_actif and user.Profil.Acces_actif and user.Profil.Role_acces == "Administrateur"` : R vert, U neutre.
+3. `rec.Email == user.Email` : R vert, U neutre.
+4. Tous les autres : R rouge, U neutre.
+
+Conserver les règles table et Role_acces existantes. En vue d’un personnel, seule sa propre valeur Profil_widget doit être lisible ; les autres sont censurées. Ne pas se contenter de masquer visuellement cette colonne. Le widget refuse les profils absents, inactifs, ambigus ou non pris en charge ; l’administration conserve sa capacité fondée sur la lecture protégée de Role_acces. Les données de profil ne sont jamais stockées dans le navigateur ni publiées sur GitHub.
+
+### Droit de création d’une activité
+
+Conserver les règles de modification déjà testées. Dans le bloc ACTIVITES / Toutes, ajouter les deux règles suivantes après OWNER et Administrateur, avant « Tous les autres ». Pour ces deux règles, seul C est vert ; R, U et D restent neutres.
+
+Personnel :
+
+```python
+user.Profil.Personnel_actif and user.Profil.Acces_actif and user.Profil.Role_acces == "Personnel" and newRec.Atelier_organisateur == user.Profil.Rattachements and (newRec.Referent_de_l_action == user.Profil.id or user.Profil.id in newRec.Intervenants) and newRec.Titre_de_l_action and newRec.Referent_de_l_action and newRec.Type_d_activite in ["Action interne", "Démarchage", "Prestation", "Formation PDFC/PrAF"] and newRec.Etat_de_l_action in ["À venir", "En cours", "Réalisé", "Reporté", "Annulé", "À relancer"] and (newRec.Type_d_activite not in ["Démarchage", "Prestation"] or newRec.Organisme)
+```
+
+Directeur d’atelier :
+
+```python
+user.Profil.Personnel_actif and user.Profil.Acces_actif and user.Profil.Role_acces == "Directeur d’atelier" and newRec.Atelier_organisateur in user.Profil.Ateliers_geres and newRec.Titre_de_l_action and newRec.Referent_de_l_action and newRec.Type_d_activite in ["Action interne", "Démarchage", "Prestation", "Formation PDFC/PrAF"] and newRec.Etat_de_l_action in ["À venir", "En cours", "Réalisé", "Reporté", "Annulé", "À relancer"] and (newRec.Type_d_activite not in ["Démarchage", "Prestation"] or newRec.Organisme)
+```
+
+`newRec` décrit la ligne proposée à la création, conformément à la documentation Grist : https://support.getgrist.com/access-rules/#access-rule-conditions . Ne pas utiliser `(liste or [])` dans une règle Grist. Ces droits permettront aussi la création directe dans la table par les éditeurs, dans le même périmètre ; l’interface du widget reste l’entrée proposée, mais ne peut pas être une barrière d’accès indépendante du document.
+
+Les créations par lien de formulaire publié suivent leur propre parcours : leur fonctionnement ne prouve pas le droit C du widget connecté. Garder les liens existants pendant la recette. Aucun élargissement aux personnes sans accès au document n’est prévu.
+
+### Recette et mise en ligne
+
+La simulation locale est dans preview/editor-host.html, sans connexion à Grist et sans écriture externe. Ne jamais publier preview/. Contrôles locaux : 26 tests, quatre créations simulées, commanditaire obligatoire, saisie décimale française, date/heure Paris, suivi durée/effectif/état, champs protégés et consultation sans bouton de modification.
+
+Après configuration Grist : vérifier une création de chaque type en vue Personnel, une création Directeur dans et hors de son périmètre, une édition autorisée et refusée, la conservation des affectations, les profils inactifs, et une personne Administrateur non OWNER. Vérifier séparément les soumissions publiées encore utilisées. Les tests locaux ne remplacent pas cette recette serveur.
+
+Publier ensuite les fichiers dist/ et mettre l’URL du widget à `https://kiwi1er.github.io/grist-pilotage-dt-grand-est/dist/?v=0.6`. Le paramètre évite la réutilisation de l’ancienne page en cache.
