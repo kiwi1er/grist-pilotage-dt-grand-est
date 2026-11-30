@@ -48,3 +48,10 @@ La vue d’ensemble affiche désormais une colonne Échéance de relance et un t
 Dans Ateliers & programmation, le détail des coopérations propose le même choix, au sein de chaque groupe de coopération. Le calendrier et les tableaux de personnes restent inchangés. Partenaires et Thématiques ne sont pas modifiés.
 
 Validation : 32 tests passent, avec dates manquantes, invalides, identiques, date de contact du démarchage et priorité de l’échéance de relance sur COQ. Simulation de sept relances : tri ascendant/descendant avant limite de cinq, liste complète, conservation à la fermeture et au rechargement, tri des coopérations et inspection visuelle. Le jeu de simulation reste local dans preview/ et ne doit pas être publié.
+
+
+## v0.7.2 — recherche dans le filtre Personnes
+
+Le filtre multisélection Personnes propose une recherche textuelle sur le libellé affiché. Recherche insensible aux accents et à la casse ; plusieurs termes peuvent être saisis dans un ordre différent. Seuls les noms correspondant à tous les termes restent affichés. Les cases cochées restent sélectionnées même lorsqu’une recherche les masque. Effacer la recherche ne retire aucune sélection ; Réinitialiser efface recherche et filtres. Aucun nom correspondant est signalé explicitement.
+
+Vérification dans le navigateur avec des personnes synthétiques : recherche REFERENT 08, sélection d’une personne, recherche 67 et deuxième sélection, absence de résultat, effacement de la recherche et réinitialisation générale. Les sélections masquées sont conservées, les compteurs et le lien de vue reflètent les deux personnes. Aucune modification des données ou permissions Grist.

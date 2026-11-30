@@ -26,7 +26,7 @@
   let tables={},lookups={},loaded=false,source='demo',snapshotAt=null,live=false,simulation=false;
   let state={view:'overview',year:'',workshop:'',scope:'',person:'',type:'',status:'',theme:'',month:'',period:'',alerts:'',search:'',sort:'date',page:1,metric:'hours',overviewMetric:'count',planningYear:String(new Date().getFullYear())};
   let lastFocus=null;
-  let alertSort='date',cooperationSort='date';
+  let alertSort='date',cooperationSort='date',personSearch='';
   const dateSortOptions=selected=>'<option value="date" '+(selected==='date'?'selected':'')+'>Plus anciennes d’abord</option><option value="date-desc" '+(selected==='date-desc'?'selected':'')+'>Plus récentes d’abord</option>';
   const relanceDateLabel=a=>{const d=M.relanceDate(a);return d?date(d.toISOString()):'Non renseignée';};
   let themeChart='profiles';
@@ -63,10 +63,21 @@
   function setOptions(id,options,selected,placeholder){
     if(['filter-workshop','filter-person','filter-type','filter-status'].includes(id)){
       const key=id.slice(7), chosen=selected?selected.split('|'):[];
-      $(id).innerHTML='<details class="multi-filter"><summary>'+(chosen.length?chosen.length+' sélection(s)':esc(placeholder))+'</summary><div class="multi-options"><button type="button" data-filter-clear="'+key+'" class="text-button">Tous / effacer la sélection</button>'+options.map(o=>'<label><input type="checkbox" data-multi="'+key+'" value="'+esc(o.value)+'" '+(chosen.includes(String(o.value))?'checked':'')+'>'+esc(o.label)+'</label>').join('')+'<small>Plusieurs choix possibles. Aucun choix : tous.</small></div></details>';return;
+      const search=key==='person'?'<div class="person-search-bar"><input type="search" id="person-filter-search" aria-label="Rechercher dans les personnes" placeholder="Rechercher un nom ou un atelier…" value="'+esc(personSearch)+'"><button type="button" id="person-search-clear" class="text-button">Effacer la recherche</button></div>':'';
+      $(id).innerHTML='<details class="multi-filter"><summary>'+(chosen.length?chosen.length+' sélection(s)':esc(placeholder))+'</summary><div class="multi-options">'+search+'<button type="button" data-filter-clear="'+key+'" class="text-button">Tous / effacer la sélection</button>'+options.map(o=>'<label '+(key==='person'?'data-person-name="'+esc(o.label)+'"':'')+'><input type="checkbox" data-multi="'+key+'" value="'+esc(o.value)+'" '+(chosen.includes(String(o.value))?'checked':'')+'>'+esc(o.label)+'</label>').join('')+(key==='person'?'<p id="person-search-empty" role="status" hidden>Aucun nom correspondant. Les sélections déjà cochées sont conservées.</p>':'')+'<small>Plusieurs choix possibles. Aucun choix : tous.</small></div></details>';
+      if(key==='person')filterPersonOptions();
+      return;
     }
     $(id).innerHTML='<option value="">'+placeholder+'</option>'+options.map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('');
     $(id).value=selected;
+  }
+  function filterPersonOptions(){
+    const normalize=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
+    const words=normalize(personSearch).trim().split(/\s+/).filter(Boolean);
+    let visible=0;
+    $('filter-person').querySelectorAll('[data-person-name]').forEach(label=>{label.hidden=!words.every(word=>normalize(label.dataset.personName).includes(word));if(!label.hidden)visible++;});
+    if($('person-search-empty'))$('person-search-empty').hidden=visible>0;
+    if($('person-search-clear'))$('person-search-clear').hidden=!personSearch;
   }
   function yearOptions(selected,placeholder){
     const choices=M.yearChoices(tables.ACTIVITES||[]);
@@ -351,7 +362,7 @@
     $('source-notice').hidden=embedded;
     $('source-notice').textContent=source==='local'&&simulation?'SIMULATION — Jeu fictif enrichi pour tester les vues. Aucune modification de Grist.':source==='local'?'APERÇU LOCAL — Données de votre document au '+new Date(snapshotAt).toLocaleString('fr-FR')+'. Aucune modification possible.':'DÉMONSTRATION — Données entièrement synthétiques. Pour lire votre document, ouvrir cette URL dans un widget personnalisé Grist.';
     $('source-notice').classList.remove('error');
-    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.7.1';
+    $('data-footer').textContent=(embedded?'Grist · actualisé le ':source==='local'?'Extrait Grist du ':'Données synthétiques · ')+new Date(snapshotAt).toLocaleDateString('fr-FR')+(state.view==='access'?' · gestion des accès':' · consultation')+' · v0.7.2';
     writeRoute();
     bindContent();
   }
@@ -494,10 +505,12 @@
     render();
     $('filter-scope').addEventListener('change',e=>{state.scope=e.target.value;state.person='';state.page=1;populateFilters();render()});
     $('filters').addEventListener('submit',e=>e.preventDefault());
+    $('filters').addEventListener('input',e=>{if(e.target.id==='person-filter-search'){personSearch=e.target.value;filterPersonOptions()}});
+    $('filters').addEventListener('click',e=>{if(e.target.id==='person-search-clear'){personSearch='';$('person-filter-search').value='';filterPersonOptions();$('person-filter-search').focus()}});
     ['year','month','period'].forEach(k=>$('filter-'+k).addEventListener('change',e=>{state[k]=e.target.value;state.page=1;render()}));
     $('filters').addEventListener('change',e=>{if(!e.target.dataset.multi)return;const key=e.target.dataset.multi;state[key]=[...$('filter-'+key).querySelectorAll('input:checked')].map(i=>i.value).join('|');e.target.closest('details').querySelector('summary').textContent=state[key]?state[key].split('|').length+' sélection(s)':'Tous';if(key==='workshop'){state.person='';populateFilters()}state.page=1;render()});
     $('filters').addEventListener('click',e=>{const key=e.target.dataset.filterClear;if(key){state[key]='';state.page=1;populateFilters();render()}});
-    $('reset').addEventListener('click',()=>{['year','workshop','scope','person','type','status','theme','month','period','alerts','search'].forEach(k=>state[k]='');state.page=1;populateFilters();render()});
+    $('reset').addEventListener('click',()=>{personSearch='';['year','workshop','scope','person','type','status','theme','month','period','alerts','search'].forEach(k=>state[k]='');state.page=1;populateFilters();render()});
     $('navigation').addEventListener('click',e=>{const link=e.target.closest('[data-nav]');if(!link)return;e.preventDefault();state.view=link.dataset.nav;state.theme='';state.alerts='';state.search='';state.page=1;render();window.scrollTo(0,0)});
     document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#view="]');if(a&&!a.dataset.nav){e.preventDefault();state.view=new URLSearchParams(a.hash.slice(1)).get('view');state.theme='';state.page=1;render()}});
     $('new-activity').addEventListener('click',()=>activityEditor.choose());
